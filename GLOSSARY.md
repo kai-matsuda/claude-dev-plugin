@@ -4,6 +4,10 @@ The vocabulary of the Jira + beads feature workflow defined in this repo (runboo
 `docs/WORKFLOW.md`, reference docs in `references/`). Several words
 here name more than one thing in the tools; this file fixes which is which.
 
+Past records are frozen. `docs/adr/` holds the decisions and `docs/specs/` the plans of past
+work, and both keep the words of their day. The glossary lint skips them and a future rename
+sweep does not edit them, so an _Avoid_ word that appears there is not a defect.
+
 ## Language
 
 **Jira Epic**:
