@@ -1676,6 +1676,11 @@ para_has "$head_standalone_task" "the paragraph: the close at delivery" 'closes 
 para_has "$head_standalone_task" "the paragraph: the table keeps three rows" 'the table keeps its three rows'
 # a rerun's merge guard applies to an open task only, as implement-task's step 1 says (INFRA-37)
 para_has "$head_standalone_task" "the paragraph: the merge guard on a rerun is for an open task only, a closed task is reported from its notes" 'a rerun applies the merge guard on the `pr:` note only to an open task; a closed task with one is finished and reported from its notes'
+# the spawned form, one procedure with the owner as its parameter (dev-o703.1.3)
+para_has "$head_standalone_task" "the paragraph: spawned with a brief naming its owner worktree" 'or spawned with a brief naming its owner worktree'
+para_has "$head_standalone_task" "the paragraph: one procedure with the owner as its parameter" 'one procedure with the owner as its parameter'
+para_has "$head_standalone_task" "the paragraph: a merge state the guard cannot decide ends a spawned run" 'a merge state the guard cannot decide ends it `failed:`'
+para_has "$head_standalone_task" "the paragraph: a spawned run never removes its owner worktree" 'never removes its owner worktree'
 lackse "a fourth row in the table" '^[|] [*][*](Standalone|Standalone task|Implement-task)[*][*] [|]'
 fi
 if doc 6 "harness rules" "$refs/harness.md"; then
@@ -2507,6 +2512,7 @@ fi
 # by the orchestration doc's Delivery section: the PR opened ready, delivered: before pr:, then the close;
 # with no forge the pushed branch and checks: skipped: no forge. A rerun applies the merge guard on the pr: note and
 # re-enters at the gate on a failed run's commits with a fresh budget; the report ends on resume:.
+# Spawned by a caller, the owner is the worktree its brief names (dev-o703.1.3).
 if doc 17 "/implement-task" "$skills/implement-task/SKILL.md"; then
 opening_has "the frontmatter names a standalone task" 'Implement one standalone task bead'
 hasc "report template's failed: line names a merge conflict" 'or merge conflict <PR URL>'
@@ -2592,6 +2598,16 @@ hasc "the gate entry starts a fresh budget" "$pin_with_fresh_budget"
 # the report: the story block minus the story lines, ending on resume:
 hasc "the report's task line" 'task:    <task-id> <title>'
 hasc "the report's resume line" 'resume:  /dev:implement-task <task-id>'
+# the spawned form (dev-o703.1.3): the owner is a worktree the brief names, the same procedure
+# with the owner as its parameter; what has no user to ask or no caller to leave to is stated
+hasc "the frontmatter names the spawned form" 'spawned by a caller whose brief names its owner worktree'
+hasc "a spawned owner is a worktree of the repo already on the task branch" 'a worktree of the repo whose beads hold the task, already on `feat/<task-id>`'
+hasc "a spawned brief whose path is no worktree on the task branch is refused" '`<task-id> refused: <owner> is not a worktree on feat/<task-id>`'
+hasc "a spawned run's implementer worktree is hand-rolled inside the owner" 'is hand-rolled inside `<owner>`'
+hasc "a spawned merge guard that cannot decide ends the run" 'ends instead with `failed: <task-id> merge state unknown (<pr: value>): say whether it merged, then re-run`'
+hasc "a spawned run is already on the task branch, so step 2 only writes the note" 'so neither switch runs and only the `branch:` note is written'
+hasc "the owner worktree is never removed by the run" '`<owner>` itself is never removed here'
+hasc "a spawned resume line is answered by the caller spawning again" 'the caller answers by spawning again with the same brief'
 lacks "a story line in the report" '^ *story: '
 lacks "a human: or waiting: line in the report" '^ *(human|waiting): '
 fi

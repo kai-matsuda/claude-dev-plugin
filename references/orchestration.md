@@ -28,8 +28,13 @@ human is not a tier: a ready PR is theirs to merge.
 | **Epic** | epic orchestrator | story orchestrators in parallel over the frontier | the check command as the forge runs it | the Jira Epic's spec | none, the axis is skipped | the spec axis only, at the review model of the epic's max complexity | findings filed as `ready-for-agent` tasks under the story, that story re-run in add mode | the PR marked ready, the human merges, then `/dev:close-story` and `/dev:close-epic` | the checks green on the tip the review called clean | three per story |
 
 **The standalone task.** `/dev:implement-task <id>`, typed in the repo whose beads hold a
-standalone task, is the story tier with a frontier of one: a story orchestrator with
-no story bead and no story gate. It runs the story tier's plumbing (Repo plumbing and Cut-off probe below: the
+standalone task, or spawned with a brief naming its owner worktree (`Owner <path>`, a
+worktree of that repo already on `feat/<id>`), is the story tier with a frontier of one: a
+story orchestrator with no story bead and no story gate. The two forms are
+one procedure with the owner as its parameter, the session's repo when typed and the
+brief's worktree when spawned, and both deliver a PR. A spawned run has no user to ask, so
+a merge state the guard cannot decide ends it `failed:`, and it
+never removes its owner worktree: its caller does. It runs the story tier's plumbing (Repo plumbing and Cut-off probe below: the
 check target, the forge decision, the Gitignore commit and the merge guard; the branch off the
 default branch with a `branch:` note), spawns one task orchestrator with the same brief, lands its reviewed branch
 by a fast-forward, since nothing else moves the branch, and delivers it by the Delivery
