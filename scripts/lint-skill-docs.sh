@@ -876,7 +876,7 @@ if doc 2 "/workflow" "$skills/workflow/SKILL.md"; then
 hasc "workflow prints the story cut's argument" 'next: `/dev:spec-to-stories <arg>`'
 hasc "workflow prints the task cut's argument" 'next: `/dev:spec-to-tasks <arg>`'
 hasc "workflow prints a standalone task's next line" 'next: /dev:implement-task <task-id>'
-hasc "workflow offers the backlog command only where there is no repos.yaml (dev-o703.1.7)" 'Where the directory has no `repos.yaml` and `bd ready --json` lists two or more of'
+hasc "workflow offers the backlog command only where there is no repos.yaml (dev-o703.1.7)" 'Where the directory has no `repos.yaml` and `bd ready -n 0 --json` lists two or more of'
 hasc "workflow offers the backlog command for ready-for-agent tasks that bd ready lists (dev-o703.1.7)" 'those tasks with the `ready-for-agent` label, end the block with the line'
 hasc "workflow prints the backlog command's line" 'or /dev:implement-backlog to run them together'
 hasc "workflow prints the malformed-epic line" "$pin_child_not_a_story"
@@ -905,17 +905,18 @@ line_has '^[|] 4b [|]' "4b: a conflicted open PR is run again (dev-o703.1.4)" 'R
 lacks "a task orchestrator landing its own task in the runbook" 'lands the task itself'
 # the command that runs several standalone tasks at once is listed wherever the implement commands
 # are, and says when to use it rather than /dev:implement-task (dev-o703.1.7)
-hasc "the one-line overview lists the backlog command" '/dev:implement-backlog                 the repo'"'"'s standalone tasks at once'
+hasc "the one-line overview lists the backlog command, a PR for each that delivers" '/dev:implement-backlog                 the repo'"'"'s standalone tasks at once, a PR for each that delivers'
 line_has '^[|] 4c [|]' "4c names implement-backlog" '`/dev:implement-backlog [<task-id> …]`'
 line_has '^[|] 4c [|]' "4c: several standalone tasks at once, in place of one implement-task per task" 'For several standalone tasks of one repo at once, in place of typing `/dev:implement-task` once per task'
 line_has '^[|] 4c [|]' "4c: only a confirmation starts anything" 'Only a confirmation starts anything: an edit recomputes the plan and asks again, and a decline ends the run with nothing changed'
 line_has '^[|] 4c [|]' "4c: a conflicted open PR is planned as a branch update only when its id is given" 'a task that is claimed or already delivered is planned only when its id is given: to bring a conflicted open PR up to date, give that task'"'"'s id, as `/dev:implement-backlog <task-id>` (planned as a branch update), or type `/dev:implement-task <task-id>`'
-line_has '^[|] 4c [|]' "4c: only a task that delivers has a PR" 'for each started task that delivers, as 4b (with no forge, a pushed branch instead); a failed or split task has none'
+line_has '^[|] 4c [|]' "4c: a started task that delivers has a PR, with no forge a branch: line instead" 'for each started task that delivers, as 4b (with no forge, a `branch:` line in the report instead)'
+line_has '^[|] 4c [|]' "4c: a split task has no PR, a failed one no PR: line, and a red or conflicted PR stays open" 'a split task has none, and a failed task has no `PR:` line in the report, though a PR whose checks went red or that conflicted stays open'
 line_has '^[|] 4b [|]' "4b: the delivered branch is feat/<task-id>" 'lands its reviewed branch on `feat/<task-id>`'
-line_has '^[|] 4c [|] opus [|]' "session model 4c: the session only plans and spawns" 'The session only plans and spawns'
+line_has '^[|] 4c [|] opus [|]' "session model 4c: the session plans and spawns" 'The session plans and spawns'
 hasc "implement-task is also invoked by implement-backlog" '`/dev:implement-task` is also invoked by `/dev:implement-backlog`'
-hasc "the small-bug route names the backlog command for several tasks" '`/dev:implement-backlog` runs them together from one confirmed plan, each task that'
-hasc "the small-bug route gives a PR only to a task that delivers" 'delivers getting a PR of its own'
+hasc "the small-bug route names the backlog command for several tasks" '`/dev:implement-backlog` runs them from one confirmed plan, each task that delivers'
+hasc "the small-bug route gives a PR of its own to each task that delivers" 'getting a PR of its own'
 # 4a's task gate reviews medium and high tasks, and a low task whose diff changes prose describing
 # behaviour; a low task whose diff touches no such prose has the checks alone (ADR 0015)
 line_has "$anchor_runbook_row_4a" "4a reviews medium and high tasks and low tasks that change behaviour prose" '(the checks, then, for `medium` and `high`, and for a `low` task whose diff changes a comment, doc, skill text or test header describing behaviour, a review on the next model up'

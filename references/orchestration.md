@@ -326,7 +326,7 @@ A fresh orchestrator at any tier starts its unit's budget at three whatever note
 and an agent resumed with its context keeps its own count (Cut-off agents in `harness.md`).
 The epic orchestrator's spent budget for a story is the number of its `epic fix-up` notes that follow its last `epic round start` note, whatever their tip (The epic tier, above).
 An add-mode re-run of tasks already filed is a round of its own and spends the budget like any other, so it cannot repeat past the fourth round. Each round spends once: a round whose filing already wrote its `epic fix-up` note is not charged again by the add-mode pass that follows it.
-The bound a person wants is per invocation (dev-l4j): a person who types `/dev:implement-spec`, `/dev:implement-story` or `/dev:implement-task` again starts a new invocation,
+The bound a person wants is per invocation (dev-l4j): a person who types `/dev:implement-spec`, `/dev:implement-story`, `/dev:implement-task` or `/dev:implement-backlog` again starts a new invocation,
 and a replaced task orchestrator's budget starts afresh, from the integration branch tip at the claim entry or from the tip its brief hands it at the gate entry (`/dev:task-orchestrator`'s "Two entries"),
 so neither the task tier nor the story tier records spent fix-ups for a later invocation to count from.
 A minors fix-up and a conflict resolution move the tip, so the checks rerun, but no reviewer
