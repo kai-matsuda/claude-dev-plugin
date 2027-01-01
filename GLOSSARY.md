@@ -225,12 +225,21 @@ state: the tip condition makes it a story with a PR whose last `delivered:` note
 **Reopened**:
 A standalone task that was delivered in full and then wanted again for more work: its last
 `delivered:` note names the same tip as its last `review:` note, and `bd -C <owner> history
-<task-id> --events` (newest first, so "above" reads as "later than") lists a `closed` event above the lowest `updated` event whose New notes
+<task-id> --events` (newest first, so "above" reads as "later than") lists a `closed` or a
+`reopened` event above the lowest `updated` event whose New notes
 carry that `delivered:` line. `/dev:implement-task` builds it again through a task
 orchestrator (the Cut-off probe picks the entry) instead of delivering the old tip; a task
 cut off before its close is not reopened and, when its last `review:` note names the branch
 tip, goes straight to delivery.
 _Avoid_: redelivered task, resumed task
+
+**Branch update**:
+Bringing a delivered standalone task's PR up to date with the default branch after the
+forge reports it conflicted: the default branch is merged into the task's branch, the
+resolution is checked and reviewed for standards, and the same PR is delivered again. It
+adds no work, so the task stays closed; one whose first delivery ended on the conflict is
+still open, and closes when the update delivers it.
+_Avoid_: PR refresh, PR rebase
 
 **Merge guard**:
 The one forge query `/dev:implement-story` runs before committing to a delivered story (a

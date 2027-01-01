@@ -137,7 +137,8 @@ only when `isolation` is unavailable or the brief says `worktree route: hand-rol
 spawned `/dev:implement-task`'s task orchestrator, whose owner is a worktree: an isolation
 worktree lies outside the owner, where the orchestration doc's Cut-off probe does not
 look). On that route the brief gives the subagent its absolute worktree path, and the
-subagent reaches it with `git -C <path>` and absolute file paths.
+subagent reaches it with `git -C <path>` and absolute file paths. A branch update
+(`/dev:implement-task`'s "Branch update") takes this route too, typed or spawned.
 Removing a worktree keeps its `task/<task-slug>` branch, so on a later run `-b` fails
 with "branch already exists": run `git worktree prune` with the sandbox disabled (the
 sandbox denies deletes under the git common directory's `worktrees/`), then re-add it

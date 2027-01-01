@@ -192,7 +192,8 @@
 #      task/<id> with a branch: note), one task orchestrator with the short brief, the landing by
 #      the Land script with --ff-only, the orchestration doc's Delivery with the PR opened ready and never a draft,
 #      delivered: before pr: and the close at delivery, no forge's pushed branch and skipped-checks
-#      line, the merge guard and the gate entry on a rerun, and the report minus the story lines
+#      line, the merge guard and the gate entry on a rerun, the branch update's entry, steps and
+#      their order (dev-o703.1.4), and the report minus the story lines
 #      ending on resume:. Section 6 pins the orchestration doc's one paragraph on it (the table keeps three
 #      rows) and the no-seam-test case skipping a standalone task without ## Test seams.
 #  18. the cross-skill cite rule (dev-q47w): the cross-skill cite rule file states it, and
@@ -891,6 +892,7 @@ line_has "$anchor_runbook_row_4a" "4a names the task orchestrators" "$pin_task_o
 # story orchestrator lands, and 4b's session lands its one task's (dev-b8d.1 story review 1)
 line_has "$anchor_runbook_row_4a" "4a: the story orchestrator lands each task" 'the story orchestrator lands each reviewed branch'
 line_has '^[|] 4b [|]' "4b: the session lands the task" 'the session lands its reviewed branch'
+line_has '^[|] 4b [|]' "4b: a conflicted open PR is run again (dev-o703.1.4)" 'Run it again when the forge reports the task'"'"'s open PR conflicted: it runs a branch update'
 lacks "a task orchestrator landing its own task in the runbook" 'lands the task itself'
 # 4a's task gate reviews medium and high tasks, and a low task whose diff changes prose describing
 # behaviour; a low task whose diff touches no such prose has the checks alone (ADR 0015)
@@ -1557,6 +1559,9 @@ sec_has "## Delivery" "Delivery reads a head other than the tip like UNKNOWN" 'a
 sec_has "## Delivery" "Delivery fetches the default branch as the push runs on tea" 'git -C <owner> fetch origin <default branch>` (run as the push is)'
 sec_has "## Delivery" "Delivery verifies the default branch ref before merge-tree" 'git -C <owner> rev-parse --verify origin/<default branch>'
 sec_has "## Delivery" "Delivery's conflict fix is the human's" 'resolve the conflict on the branch, and a rerun pushes it again and reads the merge state again'
+sec_has "## Delivery" "the human's conflict fix is a story's alone (dev-o703.1.4)" 'A story'"'"'s fix is the human'"'"'s (or a task added in add mode): resolve the conflict on the branch'
+sec_has "## Delivery" "a standalone task's conflict goes to the branch update (dev-o703.1.4)" 'A standalone task'"'"'s fix is a branch update (`/dev:implement-task`'"'"'s "Branch update")'
+sec_has "## Delivery" "the stray-commit range after a branch update (dev-o703.1.4)" 'the range is `origin/<default branch>..<branch>`'
 sec_has "## Delivery" "Delivery's conflict does not spend the wait's timeout" 'the wait is not entered and its `timeout` is not spent'
 sec_has "## Delivery" "Delivery bounds the forge gate" 'at most six calls in all'
 sec_has "## Delivery" "the forge gate is the forge-wait script, called with the pushed tip (dev-bveq)" 'wait with the **forge-wait script**, `forge-wait <owner> <gh|tea> <forge-slug> <n> <tip SHA>`'
@@ -2562,15 +2567,17 @@ hasc "the resume path's refusal is the failed: line" 'a `refused: <reason>` ends
 lacks "the resume path that goes straight to step 5" 'failed at delivery: go straight to step 5'
 # a task is reopened when its last delivered: note names the same tip as its last review: note and its
 # `bd history <task-id> --events` (newest first, every notes update carrying the whole notes so far)
-# lists a closed event above the lowest updated event whose New notes carry that delivered: line (the one
-# whose Old notes lack it), so a later notes update above the old close does not hide it; plain bd history
+# lists a closed or a reopened event above the lowest updated event whose New notes carry that delivered:
+# line (the one whose Old notes lack it), so a later notes update above the old close does not hide it; a
+# branch update writes its delivered: note after the close, so only the reopened event is above it
+# (dev-o703.1.4); plain bd history
 # shows no notes, so it cannot order the two. A closed event's New: line is the close reason, not the
 # notes. It is built again, the unclaim and the Cut-off probe still applying, since a rebuild cut off after
 # the reopen has commits the probe finds. A review: note on the branch tip with no reopen (its last
-# delivered: note naming another tip, none, or that tip with no close after it: a run cut off before the
+# delivered: note naming another tip, none, or that tip with no close or reopen after it: a run cut off before the
 # pr: note or before the close) resumes at delivery (dev-jj4x)
-hasc "a review: note resumes at delivery only for a task not reopened" 'its last `review:` note names `<branch>`'"'"'s tip (`git -C <owner> rev-parse <branch>`), and the task is not reopened (its last `delivered:` note names another tip or none, or names that tip with no close after it: a run cut off between the `delivered:` and `pr:` notes, or between the `pr:` note and the close, as when a reopened task rebuilt to tip B is cut off after `delivered: B` before the close, whose only `closed` event predates `delivered: B`), that means an earlier run landed the reviewed tip and failed at delivery'
-hasc "a reopened task is one closed after its last delivered: note on the last review: note's tip" 'A task is **reopened** when its last `delivered:` note names the same tip as its last `review:` note and `bd -C <owner> history <task-id> --events` (newest first, every notes update carrying the whole notes so far; a `closed` event'"'"'s `New:` line is the close reason, `delivered: <pr url>`, not the notes) lists a `closed` event above (later than) the lowest `updated` event whose New notes carry that `delivered:` line, the one whose Old notes lack it (step 5 closes it at delivery; plain `bd history` shows no notes and cannot order the two): it was delivered in full and wanted again for more work, so the run does not re-deliver the old tip and goes on to the unclaim and the Cut-off probe below, which a reopened task passes like any other'
+hasc "a review: note resumes at delivery only for a task not reopened" 'its last `review:` note names `<branch>`'"'"'s tip (`git -C <owner> rev-parse <branch>`), and the task is not reopened (its last `delivered:` note names another tip or none, or names that tip with no close or reopen after it: a run cut off between the `delivered:` and `pr:` notes, or between the `pr:` note and the close, as when a reopened task rebuilt to tip B is cut off after `delivered: B` before the close, whose `closed` and `reopened` events predate `delivered: B`), that means an earlier run landed the reviewed tip and failed at delivery'
+hasc "a reopened task is one closed after its last delivered: note on the last review: note's tip" 'A task is **reopened** when its last `delivered:` note names the same tip as its last `review:` note and `bd -C <owner> history <task-id> --events` (newest first, every notes update carrying the whole notes so far; a `closed` event'"'"'s `New:` line is the close reason, `delivered: <pr url>`, not the notes) lists a `closed` or a `reopened` event above (later than) the lowest `updated` event whose New notes carry that `delivered:` line, the one whose Old notes lack it (step 5 closes it at delivery, and a branch update writes that line after the close, so only the `reopened` event is above it; plain `bd history` shows no notes and cannot order the two): it was delivered in full and wanted again for more work, so the run does not re-deliver the old tip and goes on to the unclaim and the Cut-off probe below, which a reopened task passes like any other'
 lacks "the ambiguous first-carry wording for the updated event" 'New notes first carry'
 hasc "the merge guard's open PR builds and delivers again" 'OPEN: the Merge guard'"'"'s outcome, and build and deliver again (steps 2 to 5 once more, on it)'
 lacks "a reopened task skipping the Cut-off probe" 'skips the Cut-off probe'
@@ -2630,6 +2637,33 @@ hasc "a spawned merge-state-unknown is answered by the person, not by the same b
 hasc "a spawned merge-state-unknown goes to the person through the caller's report" 'it hands the `failed:` line to the person, who types `/dev:implement-task <task-id>` after the caller removes the owner worktree'
 lacks "a story line in the report" '^ *story: '
 lacks "a human: or waiting: line in the report" '^ *(human|waiting): '
+# the branch update (dev-o703.1.4): a rerun on a task whose open PR is conflicted merges the
+# default branch into the task's branch and delivers the same PR again
+hasc "a closed task's open PR is read for a conflict" 'OPEN and conflicted: run the **branch update**'
+hasc "a closed task whose PR is not conflicted is finished" 'A closed task in any other state is finished'
+hasc "an open task whose delivery ended on a conflict enters the branch update" 'whose last `checks red:` note is `<tip SHA> merge conflict`'
+update_heading="## Branch update"
+sec_has "$update_heading" "a reviewed update that was never delivered resumes at the fast-forward" 'starts at step 5 on that tip'
+sec_has "$update_heading" "the reviewed tip is noted before the fast-forward, so a cut-off between them resumes" 'noted before the merge below'
+sec_has "$update_heading" "the merge is of the default branch, never a rebase" 'merges `origin/<default branch>` into it, never a rebase'
+sec_has "$update_heading" "a change outside the conflicted paths is its own commit, or the stray-merge check refuses it" 'goes in a commit of its own after the merge'
+sec_has "$update_heading" "the resolved tree is checked by the Check record script" '`<plugin root>/scripts/check.sh <worktree path> <owner>`'
+sec_has "$update_heading" "the review is standards only" 'one **standards reviewer** and no spec reviewer'
+sec_has "$update_heading" "the review reads what each merge resolved by hand" 'show --remerge-diff <merge>'
+sec_has "$update_heading" "three fix-ups at most" 'Three fix-ups at most, red or blocking alike'
+sec_has "$update_heading" "the stray-commit range leaves out the default branch's own commits" '`<plugin root>/scripts/stray-commit.sh <owner> origin/<default branch>..<tip SHA>`'
+sec_has "$update_heading" "the landing is a fast-forward to the reviewed tip" 'git -C <owner> merge --ff-only <tip SHA>'
+sec_has "$update_heading" "the push is plain, with no force" '`git -C <owner> push -u origin <branch>`, with no force of any kind'
+sec_has "$update_heading" "the forge gate reads the pushed tip" "the Delivery section's forge gate"
+sec_has "$update_heading" "new delivered: and pr: notes" 'a new `delivered:` note, then a new `pr:` note'
+sec_has "$update_heading" "a closed task stays closed" 'A closed task stays closed'
+sec_has "$update_heading" "a task its delivery left open closes at the redelivery" 'left open by a merge conflict closes here'
+# each step's number and name opens its line, so the order is the order of the lines
+update_prev=
+for update_step in Merge Check "Standards review" Fix-ups Fast-forward Push "Forge gate" Notes; do
+  [ -z "$update_prev" ] || sec_before "$update_heading" "the branch update's $update_prev comes before its $update_step" "**$update_prev.**" "**$update_step.**"
+  update_prev=$update_step
+done
 fi
 
 # ---- 9. /close-story: the task check counts children as the finished-story definition does ----

@@ -3052,6 +3052,15 @@ for case in '   story:   <story-id> <title>|present: a story line in the report'
   printf '%s\n' "${case%%|*}" >> "$scratch/skills/implement-task/SKILL.md"
   sec=17 expect "implement-task regaining '${case%%|*}' fails" 1 "${case#*|}"
 done
+# the branch update's steps keep their order: each neighbouring pair of step names swapped fails
+# naming that pair (dev-o703.1.4)
+for pair in 'Merge|Check' 'Check|Standards review' 'Standards review|Fix-ups' 'Fix-ups|Fast-forward' \
+  'Fast-forward|Push' 'Push|Forge gate' 'Forge gate|Notes'; do
+  first=${pair%%|*} second=${pair#*|}
+  fresh
+  rewrite skills/implement-task/SKILL.md sed -E "s/^([0-9]+\. \*\*)$first\.\*\*/\1@second@.**/; s/^([0-9]+\. \*\*)$second\.\*\*/\1$first.**/; s/@second@/$second/"
+  sec=17 expect "the branch update with $second before $first fails" 1 "out of order: the branch update's $first comes before its $second"
+done
 # the skill exists, so /dev:task-orchestrator's refusal and the glossary naming it pass the
 # namespace rule; without its dir they fail there
 fresh
