@@ -212,8 +212,9 @@
 #      and the config-error case pattern of bin/forge-wait name the same strings, each way; a string
 #      on one side only fails here, since the wait would loop to its `timeout` on the other.
 #  20. `/implement-backlog`: typed by a person only, its refusals, each skipped: line, the prediction
-#      brief's read-only rule, the plan script, the duplicate? line and the confirmation step;
-#      no bead write (dev-o703.1.5).
+#      brief's read-only rule and the fallback with no Agent tool, the plan script, its native edge
+#      records, the wording of a missing url, the duplicate? line and the confirmation step; no bead
+#      write (dev-o703.1.5).
 # Usage: scripts/lint-skill-docs.sh [implement-spec SKILL.md [WORKFLOW.md]]
 # A section whose doc is missing fails naming it ("missing document: <path>") rather than being
 # skipped, so a renamed skill or reference doc cannot turn its checks off (dev-dov); each section
@@ -3276,11 +3277,17 @@ hasc "a blocked or deferred task is skipped" '`skipped: <id> is <status>`'
 hasc "a task whose PR has merged is skipped" '`skipped: <id> PR <url> already merged`'
 hasc "a closed task with no open PR is skipped" '`skipped: <id> is closed with no open PR`'
 hasc "a task checked out elsewhere is skipped with the path" '`skipped: <id> is checked out at <path>`'
-hasc "the backlog cites the Merge guard for the PR state" 'its Merge guard, read for its answer alone'
+hasc "the backlog cites the Merge guard for the PR state" 'Its state comes from the Merge guard of'
+hasc "the backlog reads the Merge guard for its answer alone" 'Cut-off probe, read for its answer alone'
+hasc "each native blocker is an edge record" '`edge <predecessor> <successor>` record, whether the predecessor is planned or not'
 hasc "the prediction agents go out together" 'goes out in a single message, and you end your turn'
+hasc "a session with no Agent tool predicts by itself" 'With no Agent tool in the session, make each prediction yourself'
 hasc "a prediction agent changes nothing" '> beyond that, and change nothing: no file, bead, branch or worktree.'
 hasc "the plan script computes the graph" '<plugin root>/scripts/backlog-plan.sh'
+hasc "the cycle fix names the owner repo" '`bd -C <owner> dep remove <successor> <predecessor>`'
 hasc "the plan shows an overlap edge with its place" '<id> → <id> (<file> <region>)'
+hasc "the plan shows a native edge" '<id> → <id> (native)'
+hasc "the plan words a missing url by its line" '`not delivered` there and `no PR` under `settle:`'
 hasc "the plan shows a suspected duplicate" 'duplicate? <id> ~ <id>: <why>'
 hasc "a suspected duplicate is left to the person" 'Close neither: which'
 hasc "the plan shows a skipped id" 'skipped: <id> <reason>'
@@ -3288,6 +3295,7 @@ hasc "nothing starts before the confirmation" 'Nothing starts before the person 
 hasc "the backlog asks to confirm, edit or decline" 'Ask the person to confirm the plan, edit it or decline it, and end the turn on the question.'
 hasc "silence does not confirm the plan" 'No answer is not a yes.'
 hasc "an edit can override an overlap edge" '`override <id> <id>`'
+hasc "overriding a duplicate drops its real overlaps too" "all of the pair's overlap edges, so overriding a suspected duplicate also drops"
 hasc "a declined plan changes nothing" '`declined: nothing was changed`. No bead, branch or worktree is changed.'
 lacksf "a bead write in the backlog" 'bd -C <owner> update'
 plumbing_copies

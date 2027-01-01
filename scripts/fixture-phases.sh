@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Seed/assert step runner shared by the fixture tests whose seam is a live subagent run
 # (test-fixture-retro.sh, test-fixture-story-cut.sh, test-fixture-story-cutter.sh,
-# test-fixture-triage.sh, `test-fixture-backlog.sh`). The caller sets $repo_root and $cases and defines fixture <case>
-# (the case's fixture path), home_of <case> (its session repo, relative to the fixture root,
-# `.` for the root), seed <case> and assert <case>, then ends with: run_phases "$@".
+# test-fixture-triage.sh, test-fixture-backlog.sh). The caller sets $repo_root and $cases and
+# defines fixture <case> (the case's fixture path), home_of <case> (its session repo, relative
+# to the fixture root, `.` for the root), seed <case> and assert <case>, then ends with:
+# run_phases "$@".
 # A seed that finishes leaves the marker <fixture>.seeded beside its fixture (beside, so no
 # checkout inside sees it), and every brief has the skill run save its end block to
 # <fixture>/report.txt, which the seed clears. The no-argument run, the one make check calls,

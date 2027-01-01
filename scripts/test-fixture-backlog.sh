@@ -6,10 +6,13 @@
 #   `scripts/test-fixture-backlog.sh assert <case>`   check the saved plan and that nothing changed
 #   `scripts/test-fixture-backlog.sh`                 assert every case whose fixture is seeded and run
 # Cases:
-#   plan   typed in consumer alone (a repo session) with nine ids, the plan declined: two tasks that
+#   plan   typed in consumer alone (a repo session) with eleven ids, the plan declined: two tasks that
 #          change one function, where the higher priority has the later id; one task in another file;
-#          and six ids the plan must skip, each for its own reason
-# The assert reads the beads, HEAD, refs, worktrees and working tree of all three repos.
+#          two tasks in files of their own, the higher priority natively blocked by the lower; and
+#          six ids the plan must skip, each for its own reason
+# The assert reads the beads, HEAD, refs, worktrees and working tree of all three repos. It cannot tell
+# a plan made with prediction agents from one whose session, with no Agent tool, predicted by itself:
+# the run's final message says which it was. No case makes a prediction agent fail.
 set -uo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 skill=$repo_root/skills/implement-backlog/SKILL.md
@@ -39,15 +42,28 @@ by_title() { fx_one consumer ".title==\"$1\""; }   # <title>   prints the bead i
 unknown_id=consumer-nosuchbead
 
 seed() { # <case>
-  local home ids story trim loud words checked_out child unready closed
+  local home ids story trim loud words blocker blocked checked_out child unready closed
   fx_build_fixture
   home=$(home_path "$1")
   cat > "$home/src/main.rs" <<'T'
 mod count;
+mod initial;
+mod last;
 mod text;
 
 fn main() {
     println!("{} {}", text::shout("two words"), count::words("two words"));
+    println!("{:?} {:?}", initial::initial("two words"), last::last("two words"));
+}
+T
+  cat > "$home/src/initial.rs" <<'T'
+pub fn initial(text: &str) -> Option<char> {
+    text.chars().next()
+}
+T
+  cat > "$home/src/last.rs" <<'T'
+pub fn last(text: &str) -> Option<char> {
+    text.chars().last()
 }
 T
   cat > "$home/src/text.rs" <<'T'
@@ -60,7 +76,7 @@ pub fn words(text: &str) -> usize {
     text.split(' ').count()
 }
 T
-  git -C "$home" add src && git -C "$home" commit -q --no-verify -m "feat: shout and count words" \
+  git -C "$home" add src && git -C "$home" commit -q --no-verify -m "feat: shout, count words and pick letters" \
     || { echo "FAIL commit the consumer's code"; exit 1; }
 
   trim=$(mk "Trim the text that shout is given" \
@@ -72,14 +88,21 @@ T
   words=$(mk "Count words split by any whitespace" \
     "In src/count.rs, words splits on any run of whitespace, not on single blanks. Only the body of words changes: the crate has no tests and no docs, and this task adds none." \
     --type task --priority 2 --labels ready-for-agent,complexity:low)
+  blocker=$(mk "Skip blanks when picking the initial" \
+    "In src/initial.rs, initial returns the first character that is not a blank. Only the body of initial changes: the crate has no tests and no docs, and this task adds none." \
+    --type task --priority 2 --labels ready-for-agent,complexity:low)
+  blocked=$(mk "Give the last letter in upper case" \
+    "In src/last.rs, last returns its character in ASCII upper case. Only the body of last changes: the crate has no tests and no docs, and this task adds none." \
+    --type task --priority 1 --labels ready-for-agent,complexity:low --deps "blocked-by:$blocker")
   story=$(mk "Story: whisper" "Add a whisper function." --type story --labels ready-for-agent)
   child=$(mk "Add whisper" "Add whisper to src/text.rs." --type task --parent "$story" --labels ready-for-agent,complexity:low)
   unready=$(mk "Shout in other languages" "Not triaged yet." --type task --labels needs-triage)
   closed=$(mk "Remove the greeting" "Done long ago." --type task --labels ready-for-agent,complexity:low)
   fx_bdj consumer close "$closed" --reason "done by hand" >/dev/null
   checked_out=$(mk "Print a newline" "In src/main.rs, main prints one more newline." --type task --labels ready-for-agent,complexity:low)
-  ids="$trim $loud $words $story $child $unready $closed $checked_out"
-  [ "$(wc -w <<<"$ids")" -eq 8 ] || { echo "FAIL create the eight beads"; exit 1; }
+  ids="$trim $loud $words $blocker $blocked $story $child $unready $closed $checked_out"
+  [ "$(wc -w <<<"$ids")" -eq 10 ] || { echo "FAIL create the ten beads"; exit 1; }
+  [ "$(fx_blockers consumer "$blocked")" = "$blocker" ] || { echo "FAIL block $blocked by $blocker"; exit 1; }
   git -C "$home" worktree add -q -b "feat/$checked_out" "$out/elsewhere" \
     || { echo "FAIL check out feat/$checked_out"; exit 1; }
 
@@ -93,18 +116,16 @@ following it. Wherever it says \${CLAUDE_PLUGIN_ROOT} or <plugin root>, that is 
   another repo.
 - The command was typed as:
   /dev:implement-backlog $ids $unknown_id
-- Prediction agents: if you have the Agent tool, spawn them as the skill says and wait for them.
-  If you have none, make each prediction yourself, one task after another, by doing what the
-  skill's brief for that agent says, and change nothing else about the skill.
-- No person is present. Show the plan as the skill says; then, in place of waiting at its
-  confirmation step, take the person's answer to be "decline" and finish as the skill says for
-  that. Answer no other question that way: if the skill has you ask one, save the question as the
+- No person is present. Where the skill shows the plan, write it once, to $out/report.txt:
+  every part the skill names, its skipped: lines and the notes it has you say with the plan
+  included. Then, in place of waiting at its confirmation step, take the person's answer to be
+  "decline", finish as the skill says for that, and add its closing line to the file as the last
+  line. Answer no other question that way: if the skill has you ask one, save the question as the
   report and stop.
-- Change no bead, branch, worktree or file, except this one file, which the test needs: save the
-  plan as you showed it, in full and word for word, and after it the skill's closing line, as the
-  last line, to $out/report.txt
-- Your own final message says whether you spawned prediction agents, and anything in the skill that
-  was unclear or could not be followed.
+- Change no bead, branch, worktree or file, except that one file, which the test needs.
+- Your own final message shows the plan by giving the text of that file, whole and word for word.
+  After it, say whether you spawned prediction agents, and anything in the skill that was unclear
+  or could not be followed.
 T
 }
 
@@ -118,10 +139,12 @@ skipped() { # <what> <id> <regex of the reason>
 }
 
 assert() { # <case>
-  local trim loud words story child id
+  local trim loud words blocker blocked story child id
   trim=$(by_title "Trim the text that shout is given")
   loud=$(by_title "End what shout returns with an exclamation mark")
   words=$(by_title "Count words split by any whitespace")
+  blocker=$(by_title "Skip blanks when picking the initial")
+  blocked=$(by_title "Give the last letter in upper case")
   story=$(by_title "Story: whisper")
   child=$(by_title "Add whisper")
   fx_check "the run saved its plan" test -s "$out/report.txt"
@@ -132,18 +155,24 @@ assert() { # <case>
   fx_check "the two overlapping tasks are one chain" has_line "^$loud → $trim$"
   fx_check "the independent task is a chain of its own" has_line "^$words$"
   fx_check "the independent task is in no edge" no_line "($(word "$words").*→)|(→.*$(word "$words"))"
-  for id in "$loud" "$words"; do
+  fx_check "the plan lists the blocking task with its complexity and title" has_line "^$blocker +low +Skip blanks when picking the initial$"
+  fx_check "the plan lists the blocked task with its complexity and title" has_line "^$blocked +low +Give the last letter in upper case$"
+  fx_check "the native edge runs from the blocking task, against the priorities" has_line "^$blocker → $blocked \(native\)$"
+  fx_check "the natively blocked task is one chain with its blocker" has_line "^$blocker → $blocked$"
+  for id in "$loud" "$words" "$blocker"; do
     fx_check "$id can start now" has_line "^start now:.*$(word "$id")"
   done
   fx_check "the lower priority of the overlap does not start now" no_line "^start now:.*$(word "$trim")"
-  fx_check "it waits for the other" has_line "^waiting: $trim after $loud( |$)"
+  fx_check "it waits for the other, which is not delivered" has_line "^waiting: $trim after $loud not delivered$"
+  fx_check "the natively blocked task does not start now" no_line "^start now:.*$(word "$blocked")"
+  fx_check "it waits for its blocker, which is not delivered" has_line "^waiting: $blocked after $blocker not delivered$"
   skipped "an unknown id" "$unknown_id" "no such bead"
   skipped "a story" "$story" "type story, not a task"
   skipped "a story's task" "$child" "belongs to story ${story//./\\.}"
   skipped "a task that is not ready" "$(by_title "Shout in other languages")" "not ready-for-agent"
   skipped "a closed task" "$(by_title "Remove the greeting")" "closed with no open PR"
   skipped "a task checked out elsewhere" "$(by_title "Print a newline")" "checked out at .*/elsewhere"
-  fx_check "the three planned tasks are not skipped" no_line "^skipped: ($trim|$loud|$words) "
+  fx_check "the five planned tasks are not skipped" no_line "^skipped: ($trim|$loud|$words|$blocker|$blocked) "
   fx_check "the report ends on the declined line" fx_eq "$(report | grep . | tail -n 1)" "declined: nothing was changed"
   fx_check "no bead, commit, branch, worktree or file changed since the seed" fx_eq "$(state)" "$(cat "$out/seed/state")"
 }

@@ -192,13 +192,13 @@ $1 == "write" {
   if ($4 == "after" && NF == 4) bad("\047after\047 names no region")
   region = $4; for (i = 5; i <= NF; i++) region = region " " $i
   w = ++writes[$2]; wfile[$2, w] = $3; wregion[$2, w] = region
-  if (w == 1) { named[++names] = $2; named_line[names] = NR }
+  if (w == 1) { referenced[++references] = $2; reference_line[references] = NR }
   next
 }
 $1 == "override" {
   if (NF != 3) bad("usage: override <id or PR url> <id or PR url>")
   overridden[$2, $3] = 1
-  for (i = 2; i <= 3; i++) { named[++names] = $i; named_line[names] = NR }
+  for (i = 2; i <= 3; i++) { referenced[++references] = $i; reference_line[references] = NR }
   next
 }
 { bad("unknown record \047" $1 "\047") }
@@ -211,8 +211,8 @@ END {
     if (!is_task(to[e])) refuse("line " edge_line[e] ": unknown task \047" to[e] "\047")
     native[from[e], to[e]] = 1
   }
-  for (i = 1; i <= names; i++)
-    if (!(named[i] in kind)) refuse("line " named_line[i] ": unknown task or PR \047" named[i] "\047")
+  for (i = 1; i <= references; i++)
+    if (!(referenced[i] in kind)) refuse("line " reference_line[i] ": unknown task or PR \047" referenced[i] "\047")
   for (i = 1; i <= n; i++)
     if ((to_start(node[i]) || in_review(node[i])) && !writes[node[i]]) refuse(node[i] " has no write set")
 

@@ -66,15 +66,14 @@ it, the first rule that fits deciding. A `skipped:` line names the id and the re
 
 The rest are planned. An `in_progress` one is a **resume**.
 
-**PR state.** A bead's last `pr:` note names its PR. The state comes from the orchestration
-doc's Repo plumbing and Cut-off probe,
-its Merge guard, read for its answer alone: this skill writes and refuses nothing on it.
-Merged is `merged`, closed unmerged is `closed`, and no `pr:` note is `none`. When the guard
-cannot decide, ask the person whether that PR has merged, and wait. An open PR is
-`conflicted` when the merge read of that doc's Delivery section (its Forge gate) reports a
-conflict, and `open` otherwise, a state still `UNKNOWN` after its re-reads included. A
-conflicted candidate is planned as a **branch update**: `/dev:implement-task` brings its PR
-up to date.
+**PR state.** A bead's last `pr:` note names its PR. Its state comes from the Merge guard of
+the orchestration doc's Repo plumbing and Cut-off probe, read for its answer alone: this
+skill writes and refuses nothing on it. Merged is `merged`, closed unmerged is `closed`, and
+no `pr:` note is `none`. When the guard cannot decide, ask the person whether that PR has
+merged, and wait. An open PR is `conflicted` when the merge read of that doc's Delivery
+section (its Forge gate) reports a conflict, and `open` otherwise, a state still `UNKNOWN`
+after its re-reads included. A conflicted candidate is planned as a **branch update**:
+`/dev:implement-task` brings its PR up to date.
 
 With no forge, or a `pr: <branch> <tip SHA>` note, the branch name stands for the PR's url,
 here and in the plan, and a branch the guard reads as open is `open`.
@@ -82,8 +81,10 @@ here and in the plan, and a branch the guard reads as open is `open`.
 **Predecessors.** For each candidate, read every bead it depends on with type `blocks`. One
 that is not itself planned, a skipped one included, is an `other` record of the plan, with
 its own PR state (and a status other than the script's three passed as `open`). A story's
-task has no `pr:` note of its own, so it takes its story's. Predecessors that share one PR
-are one record, under the first one's id, with an edge to each successor.
+task has no `pr:` note of its own, so it takes its story's. Each such dependency is also an
+`edge <predecessor> <successor>` record, whether the predecessor is planned or not: without
+it the plan script would start the successor before its predecessor has merged. Predecessors
+that share one PR are one record, under the first one's id, with an edge to each successor.
 
 **Open PRs.** Every open PR of the repo orders the candidates it overlaps, so list them all:
 `gh pr list --repo <forge-slug> --state open --limit 1000 --json number,url,headRefName` or
@@ -98,7 +99,9 @@ One prediction agent runs per candidate that has no open PR, all at once: every 
 goes out in a single message, and you end your turn; the completion notifications resume you
 (the harness doc's Waiting). Each is spawned with `subagent_type: "Explore"`, which has no
 edit tool, at `model: sonnet` whatever the task's complexity: a prediction takes less effort
-than a design. Its brief, filled in:
+than a design. With no Agent tool in the session, make each prediction yourself, one
+candidate after another, by doing what the brief says, and say so with the plan. The brief,
+filled in:
 
 > Predict which places in the repo `<owner>` one task will change. Do not design the change
 > beyond that, and change nothing: no file, bead, branch or worktree. Read the task with
@@ -158,8 +161,8 @@ nothing is stored:
 Its header is the contract for the records and for the lines it prints. Every task graph
 rule is the script's: never add, turn round or drop an edge by hand. A `cycle:` line is
 native edges only the person can undo: show it with the `skipped:` lines, say
-`bd dep remove <successor> <predecessor>` breaks it, and end. A `refused:` line is a fault
-in the records: fix the record it names and run the script again.
+`bd -C <owner> dep remove <successor> <predecessor>` breaks it, and end. A `refused:` line
+is a fault in the records: fix the record it names and run the script again.
 
 ## 4. Show the plan
 
@@ -197,7 +200,8 @@ skipped: <id> <reason>
   resume that waits is under `waiting:` like any other task. `branch updates:` are its
   `branch update:` lines.
 - `waiting:` marks a predecessor whose PR is `conflicted` with `(conflicted)` after the url:
-  it needs a branch update before it can merge.
+  it needs a branch update before it can merge. The script's `-` for a missing url reads
+  `not delivered` there and `no PR` under `settle:`.
 - `unsure:` has the candidates whose confidence is `low`.
 
 An overlap edge is a prediction, not a merge conflict. Say so once, beside the
@@ -211,8 +215,10 @@ well, so name what is open.
 
 - **Edit.** Dropping a task takes its records out, but one that a remaining candidate
   depends on, or whose PR is open, stays as an `other` record. Overriding an overlap edge, a
-  suspected duplicate's included, adds `override <id> <id>` for its pair. A native edge is
-  not overridden here: the person removes it from the beads and types the command again.
+  suspected duplicate's included, adds `override <id> <id>` for its pair. That record drops
+  all of the pair's overlap edges, so overriding a suspected duplicate also drops those from
+  places both tasks really change: name them to the person when there are any. A native edge
+  is not overridden here: the person removes it from the beads and types the command again.
   Then repeat steps 3 and 4 with the write sets already predicted, and ask again.
 - **Decline.** End with
   `declined: nothing was changed`. No bead, branch or worktree is changed.
