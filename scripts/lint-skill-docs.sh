@@ -1365,6 +1365,12 @@ done < <({ sweep_files ! -path "$docs/adr/*" ! -path "$docs/specs/*"
 if doc 6 "orchestration rules" "$refs/orchestration.md"; then
 lacks "a foreground spawn" "$pin_retired_foreground_spawn"
 hasc "preflight section" '## Working-directory preflight'
+# the task tier sends a fixture case too deep for the gate to the top-level session (dev-hscs, INFRA-52)
+line_has '^At the task tier, a fixture case' "a fixture case that needs agent levels below its carrier is owed, not run at the task gate" 'case whose printed brief says it needs levels of agents below its carrier is not run there: the task reports the run as owed, naming the case, and spends no fix-up or retry on it'
+line_has '^At the task tier, a fixture case' "the top-level session carries out an owed run" 'the top-level session carries out an owed run'
+line_has '^At the task tier, a fixture case' "an owed run is recorded as a task note" '`owed <case>: <levels> agent levels below its carrier`'
+line_has '^At the task tier, a fixture case' "the orchestration doc cites the harness doc's Agent depth rule" "the harness doc's Agent depth rule"
+line_has '^3\. \*\*PR body\.\*\*' "the PR body lists each owed run, so a delivery does not hide it" 'an **Owed runs** line for each `owed <case>:` note'
 has "preflight remedy" "$pin_add_dir_remedy"
 # the typed implement command is the authority to push and open the PR, so the push is a step
 # of the run, with a failed: line when it is refused (ADR 0009, chezmoi-g61)
@@ -1726,6 +1732,11 @@ para_has "$head_standalone_task" "the paragraph: a spawned run never removes its
 lackse "a fourth row in the table" '^[|] [*][*](Standalone|Standalone task|Implement-task)[*][*] [|]'
 fi
 if doc 6 "harness rules" "$refs/harness.md"; then
+# the depth limit is stated once, here, with the harness and date it was seen on and the probe (dev-hscs, INFRA-52)
+hasc "the harness doc states the agent depth limit" '**Agent depth.**'
+hasc "the agent depth limit names the harness and the date it was seen on" 'Claude Code in this harness, 2027-01-01'
+hasc "the agent depth limit cites the run that showed it" 'ended `failed: no Agent tool`'
+hasc "the agent depth limit gives the one-child probe" 'the one-child probe'
 # the mechanics live in the harness doc (dev-9k5.1.2): the rules above moved out of the
 # orchestration doc with it, and the doc points back at the preflight that stays there
 # a runner waits on its subagent's report, never on a Bash poll loop; pgrep is dead in the sandbox (chezmoi-flq)
@@ -2507,6 +2518,13 @@ line_has "$G3" "the assert record sits at the owner's check-record path for the 
 line_has "$G3" "the gate notes each assert's result on the task bead" 'note <task-id> "assert <case>: <pass or fail>"'
 line_has "$G3" "the spec reviewer brief names each fixture case and its assert record" "the spec reviewer's brief names each such case and the assert record's path"
 line_has "$G3" "a fixture case with no assert record is a blocking finding" 'a new or changed fixture case with no assert record (a missing test, whatever the check'"'"'s green)'
+# a case whose printed brief needs agent levels below its carrier is not run at the task gate: an
+# agent a task orchestrator spawns has no Agent tool, so the task reports the run as owed, naming the
+# case, with no fix-up or retry, and it is no blocking finding (dev-hscs, INFRA-52)
+line_has "$G3" "a fixture case that needs agent levels below its carrier is not run at the gate" 'case whose printed brief says it needs levels of agents below its carrier is not run: an agent you spawn has no Agent tool'
+line_has "$G3" "the gate notes an owed run on the task and spends no fix-up or retry on it" 'note `bd -C <owner> note <task-id> "owed <case>: <levels> agent levels below its carrier"` and spend no fix-up or retry on it'
+line_has "$G3" "an owed case is no blocking finding" 'a case with an `owed <case>:` note is no case with no assert record'
+line_has "$G3" "the gate cites the harness doc's agent depth rule" "the harness doc's Agent depth rule"
 line_has "$G3" "the task gate's checks run before step 3's reviewer" "handled as a \`medium\` task's is (the \`review <round>:\` note, a blocking verdict to a fresh implementer on the fix-up, a clean round's minors); for \`medium\` and \`high\`, $pin_spawn_two_reviewers"
 unchanged_file || ! grep -E "$G3" "$f" | sed 's/Green: .*//' | grep -qF -- "$pin_spawn_two_reviewers" || bad "present: task orchestrator step 3 spawns a reviewer ahead of the checks' green"
 # one reviewer per axis, combined into one verdict line (dev-bzd)

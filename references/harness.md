@@ -131,6 +131,22 @@ fresh task orchestrator at the claim entry has its implementer reset the worktre
 integration branch tip with `git reset --keep <branch>` (the task orchestrator's step 2 names the command), so what a cut-off implementer left unmerged there is lost and the task
 starts over; one at the gate entry (`/dev:task-orchestrator`'s "Two entries"), sent when the orchestration doc's Cut-off probe finds commits, gates them instead. What reached the integration branch stays.
 
+**Agent depth.** An agent has the Agent tool only a limited number of levels below the
+top-level session, and an agent cannot see from its brief whether the levels it needs remain.
+Seen once, on Claude Code in this harness, 2027-01-01 (INFRA-52, dev-a8ou): the run case of
+`scripts/test-fixture-backlog.sh` needs three levels of agents below whoever carries it out
+(implement-task, task orchestrator, implementer). Carried out by agents the top-level session
+had spawned, both tasks ended `failed: no Agent tool`, and a probe agent at that depth
+reported `Agent tool: absent`; the case passed only when the top-level session itself drove
+it. The number of levels at which the tool goes absent was not measured, so none is stated
+here, and a different Claude Code version or harness may differ. An agent a task orchestrator
+spawns (a reviewer, for one) has no Agent tool at all (`/dev:task-orchestrator`'s **Task
+gate**).
+To re-test, run the one-child probe: at the depth in question, an agent with the brief "Say
+whether you have the Agent tool and spawn nothing" is spawned by its parent, and reports one
+line, `Agent tool: present` or `Agent tool: absent`. A parent with no Agent tool cannot
+spawn it, which is itself the answer for that depth.
+
 ## Scratch space
 
 **Worktrees.** Spawn each implementer with the Agent tool's `isolation: "worktree"` (an

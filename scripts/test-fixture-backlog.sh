@@ -24,7 +24,8 @@
 # orchestrator, implementer. So only the top-level session itself can, following the printed brief. An
 # agent that session spawned to do it had one level too few when tried, and both tasks ended `failed: no
 # Agent tool` (dev-o703.1.6). The assert then fails: that says the case was carried out too deep, not
-# that the skill is wrong.
+# that the skill is wrong. A task gate does not run this case: it reports it owed to the top-level
+# session (the orchestration doc's Tier gates; the limit is the harness doc's Agent depth rule).
 set -uo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 skill=$repo_root/skills/implement-backlog/SKILL.md
