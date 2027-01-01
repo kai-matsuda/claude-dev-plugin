@@ -33,7 +33,9 @@ plan is computed again by every invocation and never stored.
   it.
 - **Read only.** Until the person confirms, no bead is written, and no branch, worktree or
   file is made or changed, in `<owner>` or anywhere else. The one exception is a fetch, the
-  merge guard's or a PR diff's (step 2), which moves remote-tracking refs only.
+  merge guard's or a PR diff's (step 2), which moves remote-tracking refs only. What `bd`
+  itself rewrites under `.beads/` on a read, such as `last-touched`, is its own bookkeeping,
+  not a change of the session's.
 - Every `bd` command is `bd -C <owner> …` and every `git` command `git -C <owner> …`, one
   command per Bash call, paths spelled out literally (the Literal paths rule in
   `${CLAUDE_PLUGIN_ROOT}/references/harness.md`). Forge commands run as the orchestration
@@ -84,7 +86,8 @@ its own PR state (and a status other than the script's three passed as `open`). 
 task has no `pr:` note of its own, so it takes its story's. Each such dependency is also an
 `edge <predecessor> <successor>` record, whether the predecessor is planned or not: without
 it the plan script would start the successor before its predecessor has merged. Predecessors
-that share one PR are one record, under the first one's id, with an edge to each successor.
+that share one PR are one record, under the lowest of their ids, with an edge to each
+successor.
 
 **Open PRs.** Every open PR of the repo orders the candidates it overlaps, so list them all:
 `gh pr list --repo <forge-slug> --state open --limit 1000 --json number,url,headRefName` or
@@ -97,11 +100,12 @@ record when it is not planned); any other is a `pr` record.
 
 One prediction agent runs per candidate that has no open PR, all at once: every Agent call
 goes out in a single message, and you end your turn; the completion notifications resume you
-(the harness doc's Waiting). Each is spawned with `subagent_type: "Explore"`, which has no
-edit tool, at `model: sonnet` whatever the task's complexity: a prediction takes less effort
-than a design. With no Agent tool in the session, make each prediction yourself, one
-candidate after another, by doing what the brief says, and say so with the plan. The brief,
-filled in:
+(the harness doc's Waiting). Each is spawned with `subagent_type: "Explore"`, at
+`model: sonnet` whatever the task's complexity: a prediction takes less effort than a
+design. With no Agent tool in the session, make each prediction yourself, one candidate
+after another, by doing what the brief says, and say so with the plan. Your own
+`confidence:` line then stands in for the agent's and feeds `unsure:` (step 4) the same way.
+The brief, filled in:
 
 > Predict which places in the repo `<owner>` one task will change. Do not design the change
 > beyond that, and change nothing: no file, bead, branch or worktree. Read the task with
@@ -191,7 +195,7 @@ skipped: <id> <reason>
 ```
 
 - `tasks:` has every planned candidate, by its `complexity:` label without the prefix, or
-  `-` with none.
+  `-` with none. They go by priority, highest first, then by id, as the script orders them.
 - `chains:` has each maximal path through the edges, and a task with no edge on a line of
   its own. An `other` task or a PR on a chain is named as the script names it.
 - `edges:` has one line per `edge:` line of the script. A duplicate's made-up place reads
@@ -203,6 +207,8 @@ skipped: <id> <reason>
   it needs a branch update before it can merge. The script's `-` for a missing url reads
   `not delivered` there and `no PR` under `settle:`.
 - `unsure:` has the candidates whose confidence is `low`.
+- `skipped:` lines go in the order the ids were given or, with none given, in that of the
+  `bd ready` listing.
 
 An overlap edge is a prediction, not a merge conflict. Say so once, beside the
 recommendation of one main orchestrator.

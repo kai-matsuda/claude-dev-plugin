@@ -104,6 +104,13 @@ expect "every overlapping place has its own edge line" 0 \
   "edge: t-1 -> t-2 overlap a.md A" "edge: t-1 -> t-2 overlap b.md B" \
   "frontier: t-1" "waiting: t-2 after t-1 -"
 
+plan "${good[@]}" "write t-1 duplicate? t-1~t-2" "task t-2 1 open none" "write t-2 b.md B" \
+  "write t-2 duplicate? t-1~t-2" "task t-3 1 open none" "write t-3 c.md C" \
+  "write t-3 duplicate? t-3~t-4" "task t-4 1 open none" "write t-4 d.md D" "write t-4 duplicate? t-3~t-4"
+expect "each suspected duplicate pair, its real places apart, is one chain of its own" 0 \
+  "edge: t-1 -> t-2 overlap duplicate? t-1~t-2" "edge: t-3 -> t-4 overlap duplicate? t-3~t-4" \
+  "frontier: t-1" "frontier: t-3" "waiting: t-2 after t-1 -" "waiting: t-4 after t-3 -"
+
 plan "task t-1 2 open none" "write t-1 a.md A" "task t-2 1 open none" "write t-2 a.md A"
 expect "the higher priority goes first" 0 \
   "edge: t-2 -> t-1 overlap a.md A" "frontier: t-2" "waiting: t-1 after t-2 -"
