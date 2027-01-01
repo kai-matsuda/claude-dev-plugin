@@ -131,23 +131,24 @@ fresh task orchestrator at the claim entry has its implementer reset the worktre
 integration branch tip with `git reset --keep <branch>` (the task orchestrator's step 2 names the command), so what a cut-off implementer left unmerged there is lost and the task
 starts over; one at the gate entry (`/dev:task-orchestrator`'s "Two entries"), sent when the orchestration doc's Cut-off probe finds commits, gates them instead. What reached the integration branch stays.
 
-**Agent depth.** The top-level session is level 0, and an agent its children spawn is one
-level deeper. Seen once, on Claude Code in this harness, 2027-01-01 (INFRA-52, dev-a8ou):
-an agent at level 2 has the Agent tool and one at level 3 has none. The passing run had the
-top-level session drive the run case of `scripts/test-fixture-backlog.sh` itself, so
+**Agent depth.** The top-level session is level 0, an agent the session spawns is level 1,
+and an agent a level-n agent spawns is level n+1. Observed on
+Claude Code in this harness, 2027-01-01 (INFRA-52, dev-a8ou), in two runs and a probe that
+all agree: an agent at level 2 has the Agent tool and one at level 3 has none. The passing
+run had the top-level session drive the run case of `scripts/test-fixture-backlog.sh` itself, so
 implement-task was at level 1 and its task orchestrator at level 2, which spawned an
 implementer. The failing run had an agent the top-level session spawned carry it out
 (level 1), so implement-task was at level 2 and its task orchestrator at level 3, which
 ended `failed: no Agent tool`, twice. A probe agent spawned by a task orchestrator under
-implement-spec, also at level 3, reported `Agent tool: absent`. That is one sighting: a
-different Claude Code version or harness may put the limit elsewhere, and the one-child
-probe below re-tests it.
+implement-spec, also at level 3, reported `Agent tool: absent`. All three come from one
+day's runs of one version: a different Claude Code version or harness may put the limit
+elsewhere, and the one-child probe below re-tests it.
 
 An agent cannot see its level from its brief, so it cannot tell from the brief whether the
-levels it needs remain. The run case needs three levels of agents below whoever carries it
-out (implement-task, task orchestrator, implementer), so only the top-level session can
-carry it out here. The orchestration doc's Owed run rule is what a task gate does with such
-a case.
+levels it needs remain. The run case needs three levels of agents below whoever follows
+its brief (implement-task, task orchestrator, implementer), so only the top-level session
+can follow it here. The orchestration doc's Owed run rule is what a task gate does with
+such a case.
 
 To re-test, run the one-child probe: at the level in question, an agent with the brief "Say
 whether you have the Agent tool and spawn nothing" is spawned by its parent, and reports one

@@ -289,15 +289,18 @@ _Avoid_: fixture test case, live case
 
 **Assert record**:
 The output of a fixture case's `assert`, which the task orchestrator keeps beside the
-check record (`<owner>/.tmp/checks/<tree>/assert-<case>`) and notes on the task bead.
+check record (`<owner>/.tmp/checks/<tree>/assert-<case>`) and notes on the task bead. The
+top-level session keeps an **Owed run**'s the same way, as `assert-<script>-<case>`.
 _Avoid_: assert log, fixture result
 
 **Owed run**:
-A **Fixture case** whose printed brief needs agent levels below its carrier, which the task
-gate does not run: the task orchestrator notes it `owed <script>:<case>:` on the task, reports
-it, and the top-level session carries it out after the delivery, noting the result as an
-`assert` note (the orchestration doc's Owed run). A finished story "owed" its epic review
-(`/dev:implement-spec`) is a different sense: that is a review still to run, not a case.
+A **Fixture case** whose printed brief needs agent levels below its runner, the session
+that follows the brief, which the task gate does not run: the task orchestrator notes it
+`owed <script>:<case>:` on the task and reports it, and the top-level session carries it
+out after the delivery, also on a rerun that finds the unit delivered, noting the result as
+an `assert <script>:<case>:` note that settles it when it passes (the orchestration doc's
+Owed run). A finished story "owed" its epic review (`/dev:implement-spec`) is a different
+sense: that is a review still to run, not a case.
 _Avoid_: deferred run, handed-up case
 
 **Seam run**:
@@ -737,7 +740,8 @@ _Avoid_: phase
 **Epic-level stage**:
 A stage that works the whole feature across its owner repos: the story cut, the task cut
 and the `/dev:implement-spec` epic orchestrator. It writes to an owner repo only through that repo's beads
-database; files, `.gitignore` entries and commits there are the story orchestrator's (ADR 0010).
+database; files, `.gitignore` entries and commits there are the story orchestrator's (ADR 0010),
+except the detached worktree of an **Owed run**, which holds no commit and is removed after.
 _Avoid_: feature-level skill
 
 **Dev plugin**:

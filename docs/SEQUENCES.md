@@ -37,8 +37,8 @@ sequenceDiagram
     loop the checks, then the review on green, three fix-ups per unit (the epic tier, three per story)
         O->>O: run the check command on the tip unless its tree has a green record, and write the record (the epic tier reads the forge's status on the PR tip)
         opt task tier, the diff adds or changes a fixture case
-            alt the brief needs agent levels below its carrier
-                O->>BD: note the case as owed, report it with the reviewed branch (the top-level session carries it out after the delivery)
+            alt the brief needs agent levels below its runner
+                O->>BD: note the case as owed, report it with the reviewed branch (the top-level session carries it out after the delivery, also on a rerun that finds it delivered)
             else
                 O->>O: seed the case, one subagent follows the seed's brief, assert it and keep the assert record (a failing assert is a red)
             end

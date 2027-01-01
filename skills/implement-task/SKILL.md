@@ -41,7 +41,8 @@ The session running this skill, or the subagent running it when spawned, is a **
      Branch update): run the branch update from there.
    - A closed task in any other state is finished (merged, closed unmerged, not conflicted,
      still `UNKNOWN` after the last read, or a branch-form `pr:` note): touch nothing (no
-     worktree removed), run only step 6's stray scan and report from its notes.
+     worktree removed), run only step 5's **Owed runs** and step 6's stray scan, and report
+     from its notes.
 
    **Delivery ended at the forge gate.** This is an open task, not reopened (step 3),
    whose last `checks red:` note names `<branch>`'s tip, with or without `merge conflict`
@@ -89,11 +90,10 @@ The session running this skill, or the subagent running it when spawned, is a **
    **Close at delivery.** After the `pr:` note, `bd -C <owner> close <task-id> --reason "delivered: <pr: value>"`: no close skill runs after a standalone task's merge, and nothing waits on a person to close the bead.
 
    **Owed runs.** A delivered task, and a finished one a rerun finds, may owe runs: its
-   `owed <script>:<case>:` notes with no later `assert <script>:<case>: pass` note (the
-   orchestration doc's Owed run). A typed run is the top-level session, so it carries out
-   each one there, after the delivery and before step 6's report, on the owner checkout at
-   `<branch>`. A spawned run cannot, so each goes on the report's `owed:` line with state
-   `owed`, for its caller to carry out.
+   unsettled owed runs (the orchestration doc's Owed run). A typed run is the top-level
+   session, so it carries out each one as that rule says, after the delivery and before
+   step 6's report. A spawned run cannot, so each goes on the report's `owed:` line with
+   state `owed`, for its caller to carry out.
 
 6. **Clean up and report.** Remove the landed task's worktree when it is merged into `<branch>` (`git -C <owner> merge-base --is-ancestor <task branch> <branch>` exits 0): `git -C <owner> worktree remove <worktree path>`, then `git -C <owner> worktree prune`, both with the sandbox disabled (the sandbox denies deletes under the git common directory's `worktrees/`). Leave every other worktree in place, an unmerged failed attempt's above all (the next run's gate entry), and name it on the `worktrees:` line. `<owner>` itself is never removed here: a spawned run's caller removes its owner worktree, when it is clean, after a delivery, a split or a `merge state unknown` line, and keeps it after any other failure or a cut-off. The check records under `<owner>/.tmp/checks/` stay, after a delivery and after a `failed:` line alike. Name every path on a `??` line of `git -C <owner> status --porcelain --untracked-files=all` on a `stray:` line, and delete none.
    Each line of `git -C <owner> stash list`
@@ -128,7 +128,8 @@ The session running this skill, or the subagent running it when spawned, is a **
    undelivered, gets the update from either form: typed in the repo when no other worktree
    holds `<branch>`, or spawned with a brief naming an owner worktree. A spawned
    update that ends on `failed:` is spawned again with the same brief, as an
-   undelivered task is.
+   undelivered task is. A branch update that delivers runs step 5's **Owed runs** after its
+   delivery, as any delivery does.
 
 ## Branch update
 

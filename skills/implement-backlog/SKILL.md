@@ -39,7 +39,8 @@ plan is computed again by every invocation and never stored.
   also after the confirmation: it makes each task's owner worktree, with its branch, removes
   it again, and removes a worktree an earlier run of the task left elsewhere (step 6).
   Everything else is done by the `/dev:implement-task` agents it spawns, and by the owed
-  runs of step 7, which add no `assert` note here.
+  runs of step 7, whose worktree and `assert` note are the exception (the orchestration
+  doc's Owed run).
 - Every `bd` command is `bd -C <owner> …` and every `git` command `git -C <owner> …`, one
   command per Bash call, paths spelled out literally (the Literal paths rule in
   `${CLAUDE_PLUGIN_ROOT}/references/harness.md`). Forge commands run as the orchestration
@@ -344,10 +345,12 @@ It never waits for a merge.
 ## 7. Report
 
 Before the report, carry out the owed runs. This session is the top-level session, so it
-carries out each `owed:` line with state `owed` in a spawned task's block, as the
-orchestration doc's Owed run says, except that it writes no `assert` note: the state on
-the report's line is the record. A run that fails is also a `failed:` line, and the
-invocation ends as a stall.
+carries out every unsettled owed run (the orchestration doc's Owed run) of the tasks of
+the plan: those a spawned task's block reports, and those it reads from the notes of a
+task an earlier invocation delivered, a task this one spawned nothing for included. The
+`assert` note settles the run, so a rerun no longer lists it, and a run left unsettled
+(a fail, or a session cut off) is carried out again by the next invocation. A run that
+fails is also a `failed:` line, and the invocation ends as a stall.
 
 Run the plan script once more on the records already held, changed only by what the reports
 say: a delivered task is `closed` and its PR `open`, under the url of its report (the branch
