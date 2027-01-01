@@ -949,6 +949,7 @@ landing_merge='`git -C <owner> merge <task branch>`'
 section_case "5 16" skills/task-orchestrator/SKILL.md "then merge it with $landing_merge" "/task-orchestrator merging onto the owner checkout"
 ban_alt ban_draft_pr "a draft PR for a standalone task"
 section_case 17 skills/implement-task/SKILL.md "then run \`$ban_draft_pr\`" "/implement-task opening a draft PR"
+section_case 20 skills/implement-backlog/SKILL.md 'then run `bd -C <owner> update <id> --claim`' "/implement-backlog claiming a task"
 section_case 5 skills/sample/SKILL.md 'run it with the sandbox disabled, as `/dev:close-story` step 4 does' "a skill citing another skill's step number"
 section_case 5 skills/sample/SKILL.md 'run it as `/dev:close-story`
 step 4 does' "a citation wrapped across a line break"
@@ -993,7 +994,7 @@ sec=5 expect "a reference doc citing a skill's step number fails section 5 with 
 for case in '1 5 skills/implement-spec/SKILL.md' '2 5 skills/workflow/SKILL.md' '2 5 docs/WORKFLOW.md' \
   '3 skills/spec-to-stories/SKILL.md' '4 skills/spec-to-tasks/SKILL.md' '5 6 10 19 references/orchestration.md' \
   '6 references/harness.md' '6 10 references/issue-tracker.md' '6 skills/setup-repo/SKILL.md' '7 skills/story-to-tasks/SKILL.md' '5 8 skills/implement-story/SKILL.md' \
-  '9 skills/close-story/SKILL.md' '6 skills/triage/SKILL.md' '12 skills/retro/SKILL.md' '16 skills/task-orchestrator/SKILL.md' '17 skills/implement-task/SKILL.md' '18 .claude/rules/cross-skill-cites.md' '0 CLAUDE.md' '0 5 GLOSSARY.md'; do
+  '9 skills/close-story/SKILL.md' '6 skills/triage/SKILL.md' '12 skills/retro/SKILL.md' '16 skills/task-orchestrator/SKILL.md' '17 skills/implement-task/SKILL.md' '20 skills/implement-backlog/SKILL.md' '18 .claude/rules/cross-skill-cites.md' '0 CLAUDE.md' '0 5 GLOSSARY.md'; do
   doc=${case##* }
   fresh
   rm "$scratch/$doc"

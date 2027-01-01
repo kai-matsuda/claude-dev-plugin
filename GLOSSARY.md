@@ -399,6 +399,14 @@ branch, worktree path and tip its brief names, with a fresh budget and no implem
 build; after a red on a resolved tree, the brief also carries that red record's log.
 _Avoid_: re-entry, resume entry
 
+**Backlog orchestrator**:
+The session that runs `/dev:implement-backlog`: it computes the backlog's task graph, shows
+the plan for the person to confirm, and starts one `/dev:implement-task` per task of the
+backlog frontier. It schedules and does not gate: it has no tier, no unit bead, no review
+and no state of its own, so a cut-off one is replaced by typing the command again, which
+reads each task's state from its bead.
+_Avoid_: batch orchestrator, scheduler, dispatcher
+
 **Implementer**:
 The one agent kind that edits files: it builds a task, fixes a failed check or a review
 finding by pointer brief, or resolves a merge conflict, always fresh and in the unit's

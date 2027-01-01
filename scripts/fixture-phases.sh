@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Seed/assert step runner shared by the fixture tests whose seam is a live subagent run
 # (test-fixture-retro.sh, test-fixture-story-cut.sh, test-fixture-story-cutter.sh,
-# test-fixture-triage.sh). The caller sets $repo_root and $cases and defines fixture <case>
+# test-fixture-triage.sh, `test-fixture-backlog.sh`). The caller sets $repo_root and $cases and defines fixture <case>
 # (the case's fixture path), home_of <case> (its session repo, relative to the fixture root,
 # `.` for the root), seed <case> and assert <case>, then ends with: run_phases "$@".
 # A seed that finishes leaves the marker <fixture>.seeded beside its fixture (beside, so no

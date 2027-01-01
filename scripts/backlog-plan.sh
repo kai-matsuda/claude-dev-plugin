@@ -11,6 +11,8 @@
 #   edge <predecessor id> <successor id>   a native blocking edge between two listed tasks
 #   write <id or PR url> <write set line>  one line of its write set; for an open PR, of its diff. The
 #                                     PR of a listed task goes by the task id; only a pr record by its url
+#   override <id or PR url> <id or PR url>   the person's word that these two, in either order, get no
+#                                     overlap edge; a native edge between them stays
 # <priority> is 0 (highest) to 4; <status> is open, in_progress or closed; <pr state> is none, open,
 # conflicted, merged or closed (closed unmerged). The url is given for open, conflicted and closed,
 # optional for merged, absent for none. merged is the caller's reading of the merge guard, so a repo
@@ -30,9 +32,10 @@
 # it names, not with the one after it.
 # An overlap edge runs from the higher priority to the lower, ties from the lower id (runs of digits
 # compared as numbers), and from an open PR to a candidate whatever their priorities; there is none
-# between two open PRs. It is turned round when it would close a cycle with the native edges
-# and the overlap edges placed before it (the PRs' first, then by priority). A conflicted PR has no
-# predecessors: native edges into it are dropped. Only a predecessor whose pr state is merged is done.
+# between two open PRs or an overridden pair. It is turned round when it would close a cycle with the
+# native edges and the overlap edges placed before it (the PRs' first, then by priority). A conflicted
+# PR has no predecessors: native edges into it are dropped. Only a predecessor whose pr state is merged
+# is done.
 #
 # Output, in this order, each kind by priority then id unless it says otherwise:
 #   edge: <id> -> <id> native
@@ -131,6 +134,7 @@ function walk(a, b,   i) {
 }
 # link: the overlap edge a -> b, turned round when b already goes before a
 function link(a, b,   k, count, swap) {
+  if (((a, b) in overridden) || ((b, a) in overridden)) return
   count = find_places(a, b)
   if (!count) return
   if (reaches(b, a)) { swap = a; a = b; b = swap }
@@ -188,7 +192,13 @@ $1 == "write" {
   if ($4 == "after" && NF == 4) bad("\047after\047 names no region")
   region = $4; for (i = 5; i <= NF; i++) region = region " " $i
   w = ++writes[$2]; wfile[$2, w] = $3; wregion[$2, w] = region
-  if (w == 1) { writer[++writers] = $2; write_line[writers] = NR }
+  if (w == 1) { named[++names] = $2; named_line[names] = NR }
+  next
+}
+$1 == "override" {
+  if (NF != 3) bad("usage: override <id or PR url> <id or PR url>")
+  overridden[$2, $3] = 1
+  for (i = 2; i <= 3; i++) { named[++names] = $i; named_line[names] = NR }
   next
 }
 { bad("unknown record \047" $1 "\047") }
@@ -201,8 +211,8 @@ END {
     if (!is_task(to[e])) refuse("line " edge_line[e] ": unknown task \047" to[e] "\047")
     native[from[e], to[e]] = 1
   }
-  for (i = 1; i <= writers; i++)
-    if (!(writer[i] in kind)) refuse("line " write_line[i] ": unknown task or PR \047" writer[i] "\047")
+  for (i = 1; i <= names; i++)
+    if (!(named[i] in kind)) refuse("line " named_line[i] ": unknown task or PR \047" named[i] "\047")
   for (i = 1; i <= n; i++)
     if ((to_start(node[i]) || in_review(node[i])) && !writes[node[i]]) refuse(node[i] " has no write set")
 
