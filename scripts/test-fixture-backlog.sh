@@ -25,12 +25,16 @@
 # agent that session spawned to do it had one level too few when tried, and both tasks ended `failed: no
 # Agent tool` (dev-o703.1.6). The assert then fails: that says the case was carried out too deep, not
 # that the skill is wrong.
+# Both briefs carry fx_tree_line: the Skill tool loads the installed plugin's copy of a skill, so the
+# agents are told to follow this tree's instead. That the brief carries it is tested, in the ordinary
+# checks, by test-fixture-brief-tree.sh; that an agent obeys it is for whoever drives the case to
+# check in the transcript.
 set -uo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 skill=$repo_root/skills/implement-backlog/SKILL.md
 cases="plan run"
 
-fixture() { echo "$repo_root/.fixtures/test-backlog-$1"; }
+fixture() { echo "${FIXTURE_BASE:-$repo_root/.fixtures}/test-backlog-$1"; }   # FIXTURE_BASE: test-fixture-brief-tree.sh's scratch dir
 home_of() { echo consumer; }
 
 # Everything in <repo>... that a run with no business there must leave alone, less what every case
@@ -82,7 +86,8 @@ pub fn words(text: &str) -> usize {
 T
 }
 
-# How the run is told where it is and what stands in for the plugin root.
+# How the run is told where it is, what stands in for the plugin root and that its agents follow
+# the tree's skills, not the installed plugin's (fx_tree_line).
 brief_head() { # <home>
   cat <<T
 brief: Run the skill /dev:implement-backlog as its session, by reading $skill in full and
@@ -91,6 +96,7 @@ following it. Wherever it says \${CLAUDE_PLUGIN_ROOT} or <plugin root>, that is 
   command at it by that path (bd -C $1, git -C $1), since your own working directory is
   another repo.
 T
+  fx_tree_line "$repo_root"
 }
 
 seed() { "seed_$1"; }       # <case>

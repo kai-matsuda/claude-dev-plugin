@@ -67,6 +67,13 @@ fx_build_fixture() { fx_cache_drop; "${repo_root:?}/scripts/fixture-workspace.sh
 fx_scratch_dir() { # <name>
   mkdir -p "${repo_root:?}/.fixtures" && scratch=$(mktemp -d "$repo_root/.fixtures/$1.XXXXXX")
 }
+# The brief line for a live run whose agents load dev skills (dev-lr0h, INFRA-52): the Skill tool
+# loads the installed plugin's copy, not the tree under test. The line holds for an agent that
+# follows it and passes it on; an agent that drops it loads the installed copy. Tested by
+# test-fixture-brief-tree.sh.
+fx_tree_line() { # <tree under test>
+  echo "- You and every agent you spawn follow the skill text in $1/skills/<name>/SKILL.md wherever the Skill tool loads a copy from outside $1 (the installed plugin): read that file in full and follow it instead. Add this same line to the brief of each agent you spawn."
+}
 # bd init walks up to the enclosing checkout and would sync with its origin.
 # A git trace catches that even when the remote answers, and the check runs before the build's
 # exit status so a build that dies on the remote says why. It sees only contact made through
