@@ -135,9 +135,9 @@ starts over; one at the gate entry (`/dev:task-orchestrator`'s "Two entries"), s
 and an agent a level-n agent spawns is level n+1. Observed on
 Claude Code in this harness, 2027-01-01 (INFRA-52, dev-a8ou), in two runs and a probe that
 all agree: an agent at level 2 has the Agent tool and one at level 3 has none. The passing
-run had the top-level session drive the run case of `scripts/test-fixture-backlog.sh` itself, so
-implement-task was at level 1 and its task orchestrator at level 2, which spawned an
-implementer. The failing run had an agent the top-level session spawned carry it out
+run had the top-level session drive the run case of `scripts/test-fixture-backlog.sh`
+itself, so implement-task was at level 1 and its task orchestrator at level 2, which
+spawned an implementer. The failing run had an agent the top-level session spawned carry it out
 (level 1), so implement-task was at level 2 and its task orchestrator at level 3, which
 ended `failed: no Agent tool`, twice. A probe agent spawned by a task orchestrator under
 implement-spec, also at level 3, reported `Agent tool: absent`. All three come from one

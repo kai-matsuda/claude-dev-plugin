@@ -1388,11 +1388,11 @@ hasc "an owed run's absent remote branch reads as gone" 'it exits 0 with no outp
 hasc "an owed run's real fetch error leaves it owed for the next run" 'leaves the state `owed` for the next run'
 hasc "an owed run's failed fetch after a good ls-remote leaves it owed" 'a `git fetch` that then fails'
 hasc "an owed run's note may read fail, final" '`assert <script>:<case>: <pass, fail or fail, final>`'
-hasc "a gone branch runs at the last delivered: tip, never a stale local or remote-tracking ref" 'at a local or remote-tracking `<branch>` left stale by the merge'
+hasc "a gone branch runs at the last delivered: tip, never a stale local or remote-tracking ref" 'never at a local or remote-tracking `<branch>` left'
 hasc "an owed run's worktree removal runs with the sandbox disabled" 'disabled (the harness doc'"'"'s Worktrees)'
-hasc "a fix settles a failed owed run only while the PR is open and its branch exists" 'PR'"'"'s branch while the PR is open and the branch exists. A `fail` is **final**'
-hasc "a fail is final once the PR has merged or the branch is gone" 'when the PR has merged or the branch is gone (the Merge guard'"'"'s forge query says which)'
-hasc "a typed implement-task settles a fail by a fix while the PR is open and its branch exists" '`fail` with a later `pass` while the PR is open and the branch exists'
+hasc "a fix settles a failed owed run only while the PR is open (with no forge, while its branch exists)" 'PR'"'"'s branch while the PR is open (with no forge, while the branch exists). A `fail` is'
+hasc "a fail is final unless the PR is open, a PR closed unmerged included" '**final** otherwise, the Merge guard'"'"'s forge query telling the PR state'
+hasc "a typed implement-task settles a fail by a fix while the PR is open (with no forge, while its branch exists)" '`fail` with a later `pass` while the PR is open (with no forge, while the branch'
 hasc "a tier reads the unsettled owed runs on a rerun that finds the unit delivered" 'only from the reports, after its delivery and also when it finds the unit already'
 hasc "an epic-level stage's beads-only rule excepts an owed run's worktree" 'owed run the epic orchestrator'"'"'s session carries out (Owed run): its seed'
 hasc "each tier repeats an owed run on an owed: line" 'It repeats each on an `owed:` line of its report block'
@@ -1404,9 +1404,9 @@ hasc "a leftover owed worktree is removed first and shared by the task's cases" 
 hasc "a standalone task's unsettled owed run is carried out by a typed implement-task" 'A standalone task'"'"'s run left `owed` or `fail` is carried out by the typed'
 hasc "a bare backlog rerun does not carry out an owed run" '`/dev:implement-backlog` rerun does not: it skips a closed task'
 hasc "an owed run keeps its assert output" '`<owner>/.tmp/checks/<tree>/assert-<script>-<case>`, notes'
-hasc "an owed run is the exception to ADR 0010 and ADR 0019" "epic-level stages' beads-only rule (ADR 0010) and to the backlog session's no-bead-write"
+hasc "an owed run is the exception to ADR 0010 and ADR 0019" "to the epic-level stages' beads-only rule (ADR 0010) and to the backlog session's"
 hasc "a failed owed run is a failed: line" 'A `fail` is also a `failed:` line, `failed: <task-id> owed <script>:<case>: assert'
-hasc "the PR body's Owed runs line is not edited after the run" 'before the run and not edited after it: the note and the report carry the result'
+hasc "the PR body's Owed runs line is not edited after the run" 'is written before the run and not edited after it: the note and'
 line_has '^3\. \*\*PR body\.\*\*' "the PR body lists each unsettled owed run, so a delivery does not hide it" 'an **Owed runs** line for each unsettled owed run of the delivered tasks'
 has "preflight remedy" "$pin_add_dir_remedy"
 # the typed implement command is the authority to push and open the PR, so the push is a step
@@ -2052,9 +2052,9 @@ fi
 if doc 8 "/implement-story" "$skills/implement-story/SKILL.md"; then
 # the story tier passes an owed run up on its report and carries it out when typed (dev-hscs)
 hasc "the story tier reads the owed cases off the reviewed: line" 'A trailing ` owed: <script>:<case>` names cases owed to the top-level session'
-hasc "the story carries out or reports the owed runs after its delivery" '**Owed runs.** After the delivery, and on step 1'"'"'s finished-story path, read the'
+hasc "the story carries out or reports the owed runs after its delivery" '**Owed runs.** After the delivery, and on step 1'"'"'s finished-story path and its'
 lackse "the finished-story test takes no MERGED exception (Finished story in the glossary is its one definition)" 'unless the Merge guard reads'
-hasc "a merged story whose branch does not resolve is not finished but still reads its owed runs" 'A story whose `pr:` note reads MERGED and whose branch does not resolve locally is not finished either, but it is not delivered again: touch nothing, read and carry out its unsettled owed runs'
+hasc "the merged-and-branch-gone path holds only with no open ready-for-agent task" 'A story with no open `ready-for-agent` task whose `pr:` note reads MERGED and whose branch does not resolve locally is not finished either, but it is not delivered again: touch nothing, read and carry out its unsettled owed runs'
 hasc "the MERGED read outside the Merge guard's scope is asked for its answer alone" 'the Merge guard'"'"'s forge query, asked here for its answer alone, since the guard itself covers only a story with an open `ready-for-agent` task'
 hasc "a finished story carries out its unsettled owed runs" 'touch nothing, read and carry out its unsettled owed runs (step 8'"'"'s **Owed runs**)'
 hasc "the story report has an owed: line" 'owed:    <task-id> <script>:<case> <branch> <tip SHA> <owed | pass | fail>'

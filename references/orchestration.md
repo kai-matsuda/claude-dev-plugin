@@ -378,9 +378,9 @@ with no assert record, so no blocking finding (dev-hscs).
   <owner> fetch origin <branch>` brings in; it exits 0 with no output when the remote has no
   such branch, which reads as **gone**, and any other exit, a network error among them,
   leaves the state `owed` for the next run, as does a `git fetch` that then fails. With no
-  `origin` the tip is the local `<branch>`, gone when that is missing. A gone branch runs at the last `delivered:` note's
-  tip, never at a local or remote-tracking `<branch>` left stale by the merge. `<tree>` is
-  that tip's tree.
+  `origin` the tip is the local `<branch>`, gone when that is missing. A gone branch runs
+  at the last `delivered:` note's tip, never at a local or remote-tracking `<branch>` left
+  stale by the merge. `<tree>` is that tip's tree.
 - The run is always in a worktree detached at that tip, in every session and never in the
   owner checkout: `git -C <owner> worktree add --detach <owner>/.worktrees/owed-<task-id>
   <tip SHA>`, which meets no branch another worktree holds, as a kept `backlog-<id>` does.
@@ -391,22 +391,22 @@ with no assert record, so no blocking finding (dev-hscs).
   with `timeout: 600000`. It keeps the output as
   `<owner>/.tmp/checks/<tree>/assert-<script>-<case>`, notes
   `assert <script>:<case>: <pass, fail or fail, final>` on the task and sets the line's
-  state. That
-  worktree, which holds no commit, the record and the note are the exception to the
-  epic-level stages' beads-only rule (ADR 0010) and to the backlog session's no-bead-write
-  rule (ADR 0019).
+  state. That worktree, which holds no commit, the record and the note are the exception
+  to the epic-level stages' beads-only rule (ADR 0010) and to the backlog session's
+  no-bead-write rule (ADR 0019).
 - A `fail` is also a `failed:` line, `failed: <task-id> owed <script>:<case>: assert
   failed`, and spends no fix-up: the task is closed, so the person fixes the case on the
-  PR's branch while the PR is open and the branch exists. A `fail` is **final**
-  when the PR has merged or the branch is gone (the Merge guard's forge query says which):
-  the merge took the work, so a new task fixes the case, and the note reads `assert <script>:<case>:
-  fail, final`, which settles the run. The PR body's Owed runs line (Delivery, step 3) is
-  written before the run and not edited after it: the note and the report carry the result.
+  PR's branch while the PR is open (with no forge, while the branch exists). A `fail` is
+  **final** otherwise, the Merge guard's forge query telling the PR state: a merged or
+  closed PR takes no fix, so a new task fixes the case, and the note reads
+  `assert <script>:<case>: fail, final`, which settles the run. The PR body's Owed runs
+  line (Delivery, step 3) is written before the run and not edited after it: the note and
+  the report carry the result.
 - A standalone task's run left `owed` or `fail` is carried out by the typed
   `/dev:implement-task <task-id>`, whose finished-task path reads it with the PR open or
   merged and with no forge, and runs it at the branch's tip then, so a fix settles a
-  `fail` with a later `pass` while the PR is open and the branch exists. A bare
-  `/dev:implement-backlog` rerun does not: it skips a closed task.
+  `fail` with a later `pass` while the PR is open (with no forge, while the branch
+  exists). A bare `/dev:implement-backlog` rerun does not: it skips a closed task.
 
 **Review verdict.** Every reviewer, at every tier, tags every finding **blocking** or **minor** and ends its report on one verdict line. A
 finding is blocking when an acceptance criterion is unmet, a behaviour is wrong, a test is

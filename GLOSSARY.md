@@ -256,8 +256,10 @@ The one forge query `/dev:implement-story` runs before committing to a delivered
 add mode, a PR closed unmerged refuses, an open one continues on the story's branch, and
 a branch-form note or no forge is decided locally, else asked. It is how a sealed story
 stays sealed. `/dev:implement-task` runs the same guard on an open standalone task with a
-`pr:` note: merged and closed-unmerged refuse, an open one delivers again. `/dev:implement-story` also asks the same forge query, for its answer alone,
-of a story whose branch does not resolve locally, to decide whether its owed runs are read.
+`pr:` note: merged and closed-unmerged refuse, an open one delivers again.
+`/dev:implement-story` also asks the same forge query, for its answer alone, of a story
+with no open `ready-for-agent` task whose branch does not resolve locally, to decide
+whether its owed runs are read.
 _Avoid_: merge check, PR check, seal check
 
 **Check command**:
@@ -299,8 +301,8 @@ A **Fixture case** whose printed brief needs agent levels below its runner, the 
 that follows the brief, which the task gate does not run: the task orchestrator notes it
 `owed <script>:<case>:` on the task and reports it, and the top-level session carries it
 out after the delivery, also on a rerun that finds the unit delivered, noting the result as
-an `assert <script>:<case>:` note that settles it when it passes, or when it fails after the
-PR merged or the branch is gone (the orchestration doc's Owed run). A finished story "owed"
+an `assert <script>:<case>:` note that settles it when it passes, or when it fails and the
+PR is not open (the orchestration doc's Owed run). A finished story "owed"
 its epic review (`/dev:implement-spec`) is a different sense: that is a review still to run,
 not a case.
 _Avoid_: deferred run, handed-up case
