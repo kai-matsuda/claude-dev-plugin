@@ -83,8 +83,8 @@ so replace them with the ones your machine uses:
 delivers its PR. `/dev:implement-backlog` is for several at once: typed in the repo, it
 shows one plan of which standalone tasks can start now and which wait for another's PR to
 merge, and after you confirm it starts each task that waits for no merge; each task that
-delivers gets a PR of its own. A task under a story goes through `/dev:implement-story` or
-`/dev:implement-spec`. `docs/WORKFLOW.md` has the full runbook.
+delivers gets a PR of its own, or a branch with no forge. A task under a story goes through
+`/dev:implement-story` or `/dev:implement-spec`. `docs/WORKFLOW.md` has the full runbook.
 
 ## Coding standards
 

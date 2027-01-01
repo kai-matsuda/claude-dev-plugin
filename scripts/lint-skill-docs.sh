@@ -904,8 +904,9 @@ line_has '^[|] 4b [|]' "4b: the session lands the task" 'the session lands its r
 line_has '^[|] 4b [|]' "4b: a conflicted open PR is run again (dev-o703.1.4)" 'Run it again when the forge reports the task'"'"'s open PR conflicted: it runs a branch update'
 lacks "a task orchestrator landing its own task in the runbook" 'lands the task itself'
 # the command that runs several standalone tasks at once is listed wherever the implement commands
-# are, and says when to use it rather than /dev:implement-task (dev-o703.1.7)
-hasc "the one-line overview lists the backlog command, a PR for each that delivers" '/dev:implement-backlog                 the repo'"'"'s standalone tasks at once, a PR for each that delivers'
+# are, and says when to use it rather than /dev:implement-task; the row 4c pins under it read the
+# runbook, docs/WORKFLOW.md (dev-o703.1.7)
+hasc "the one-line overview lists the backlog command, a PR for each that delivers" '/dev:implement-backlog                 the repo'"'"'s standalone tasks at once, a PR for each that delivers (a branch, with no forge)'
 line_has '^[|] 4c [|]' "4c names implement-backlog" '`/dev:implement-backlog [<task-id> …]`'
 line_has '^[|] 4c [|]' "4c: several standalone tasks at once, in place of one implement-task per task" 'For several standalone tasks of one repo at once, in place of typing `/dev:implement-task` once per task'
 line_has '^[|] 4c [|]' "4c: only a confirmation starts anything" 'Only a confirmation starts anything: an edit recomputes the plan and asks again, and a decline ends the run with nothing changed'
@@ -913,10 +914,11 @@ line_has '^[|] 4c [|]' "4c: a conflicted open PR is planned as a branch update o
 line_has '^[|] 4c [|]' "4c: a started task that delivers has a PR, with no forge the PR: line names the branch and its tip" 'for each started task that delivers, as 4b (with no forge, the `PR:` line of the report names the branch and its tip instead)'
 line_has '^[|] 4c [|]' "4c: a split task has no PR, a failed one no PR: line, and a red or conflicted PR stays open" 'a split task has none, and a failed task has no `PR:` line in the report, though a PR whose checks went red or that conflicted stays open'
 line_has '^[|] 4b [|]' "4b: the delivered branch is feat/<task-id>" 'lands its reviewed branch on `feat/<task-id>`'
+line_has '^[|] 4c [|]' "4c: the next run is the report's resume: line, printed while a planned task is not delivered" 'then type the `resume:` line of the report, printed while a planned task is not delivered (it names the failed and waiting tasks alike, which a bare rerun does not: it leaves out a failed task that is still claimed)'
 line_has '^[|] 4c [|] opus [|]' "session model 4c: the session plans and spawns" 'The session plans and spawns'
 hasc "implement-task is also invoked by implement-backlog" '`/dev:implement-task` is also invoked by `/dev:implement-backlog`'
 hasc "the small-bug route names the backlog command for several tasks" '`/dev:implement-backlog` runs them from one confirmed plan, each task that delivers'
-hasc "the small-bug route gives a PR of its own to each task that delivers" 'getting a PR of its own'
+hasc "the small-bug route gives a PR of its own to each task that delivers" 'getting a PR of its own (a branch, with no forge);'
 # 4a's task gate reviews medium and high tasks, and a low task whose diff changes prose describing
 # behaviour; a low task whose diff touches no such prose has the checks alone (ADR 0015)
 line_has "$anchor_runbook_row_4a" "4a reviews medium and high tasks and low tasks that change behaviour prose" '(the checks, then, for `medium` and `high`, and for a `low` task whose diff changes a comment, doc, skill text or test header describing behaviour, a review on the next model up'
