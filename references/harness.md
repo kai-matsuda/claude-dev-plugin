@@ -231,10 +231,12 @@ every repo and subagent that has `jq`, so a brief carries no ban of its own (che
 
 For context around a match, or any `{m,n}` repeat, use `command grep`, not `grep`.
 
-**Quote a glob passed as a flag.** Write `--include='*.md'`, never `--include=*.md`. The plugin's
-PreToolUse hook `<plugin root>/hooks/guard-glob.sh` refuses an unquoted `--include=` or
-`--exclude=` glob before it runs, in every repo and subagent that has `jq` and `awk`, and
-its refusal shows the quoted form (dev-k4ru).
+**Quote a glob passed as a flag.** Write `--include='*.md'`, never `--include=*.md`: zsh
+expands the bare glob and fails the whole call when nothing matches. The plugin's PreToolUse
+hook `<plugin root>/hooks/guard-glob.sh` refuses an unquoted `--include=` or `--exclude=`
+glob before it runs, in every repo and subagent that has `jq` and `awk`, and its refusal
+shows the quoted form (dev-k4ru). It covers only those two flags, so quote any other glob
+flag yourself, such as `--exclude-dir='.work*'`.
 
 **No leading `cd`.** The plugin's PreToolUse hook `<plugin root>/hooks/guard-cd.sh` refuses a
 Bash command whose first word is `cd`, so use the command's own directory flag or an

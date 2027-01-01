@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Tests for hooks/guard-glob.sh, the PreToolUse hook on Bash that refuses an unquoted glob
-# passed as an --include= or --exclude= flag (dev-k4ru, INFRA-52: the Bash tool runs zsh, which
-# expands the glob before the command starts and fails the whole call when nothing matches).
+# passed as an --include= or --exclude= flag. The Bash tool runs zsh, which expands the glob
+# before the command starts and fails the whole call when nothing matches (dev-k4ru, INFRA-52).
 # Each case feeds the hook the tool-input JSON Claude Code sends and asserts the exit code: 2
-# refuses the command before it runs, 0 lets it through; a few cases also read the refusal.
+# refuses the command before it runs, 0 lets it through. Every refusal case also reads the
+# message for the flag it names. The cases with no jq or no awk on the PATH run the hook under
+# a PATH that holds only bash, cat and the other tool.
 # Usage: scripts/test-guard-glob.sh
 set -uo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -29,34 +31,70 @@ expect_msg() {
   if [[ $msg == *"$2"* ]]; then echo "ok   message holds $2"; else echo "FAIL message for $1 lacks $2: $msg"; fails=$((fails+1)); fi
 }
 
+# refuses <substring of the refusal> <command>: exit 2, and the message holds the substring
+refuses() {
+  local rc msg shown; rc=$(hook_rc Bash "$2"); msg=$(refusal_msg "$2"); shown=${2//$'\n'/\\n}
+  if [ "$rc" = 2 ] && [[ $msg == *"$1"* ]]; then echo "ok   refused, names $1: $shown"; else echo "FAIL exit $rc, want 2 naming $1 (message: $msg): $shown"; fails=$((fails+1)); fi
+}
+# refuses_without <substring> <command>: exit 2, and the message lacks the substring
+refuses_without() {
+  local rc msg shown; rc=$(hook_rc Bash "$2"); msg=$(refusal_msg "$2"); shown=${2//$'\n'/\\n}
+  if [ "$rc" = 2 ] && [[ $msg != *"$1"* ]]; then echo "ok   refused, without $1: $shown"; else echo "FAIL exit $rc, want 2 without $1 (message: $msg): $shown"; fails=$((fails+1)); fi
+}
+# refuses_ending <suffix> <command>: exit 2, and the message ends with the suffix
+refuses_ending() {
+  local rc msg shown; rc=$(hook_rc Bash "$2"); msg=$(refusal_msg "$2"); shown=${2//$'\n'/\\n}
+  if [ "$rc" = 2 ] && [[ $msg == *"$1" ]]; then echo "ok   refused, ends $1: $shown"; else echo "FAIL exit $rc, want 2 ending $1 (message: $msg): $shown"; fails=$((fails+1)); fi
+}
+
 # refused: an unquoted glob in either flag
-expect 2 'grep -r --include=*.md foo .'
-expect 2 'grep -r --exclude=*.log foo .'
-expect 2 'grep -r --include=*.md --exclude=*.tmp foo .'
+refuses "--include='*.md'" 'grep -r --include=*.md foo .'
+refuses "--exclude='*.log'" 'grep -r --exclude=*.log foo .'
+refuses "--include='*.md'" 'grep -r --include=*.md --exclude=*.tmp foo .'
 # zsh glob characters: *, ? and a [ class
-expect 2 'grep -r --include=?.md foo .'
-expect 2 'grep -r --include=[ab].md foo .'
-expect 2 'grep -r --exclude=file?.txt foo .'
-expect 2 'grep -r --include=*.{md,txt} foo .'
+refuses "--include='?.md'" 'grep -r --include=?.md foo .'
+refuses "--include='[ab].md'" 'grep -r --include=[ab].md foo .'
+refuses "--exclude='file?.txt'" 'grep -r --exclude=file?.txt foo .'
+refuses "--include='*.{md,txt}'" 'grep -r --include=*.{md,txt} foo .'
 # partly quoted: the unquoted part still expands
-expect 2 'grep -r --include=*."md" foo .'
-expect 2 'grep -r "--include="*.md foo .'
-expect 2 "grep -r --include='a'*.md foo ."
+refuses "--include='*.md'" 'grep -r --include=*."md" foo .'
+refuses "--include='*.md'" 'grep -r "--include="*.md foo .'
+refuses "--include='a*.md'" "grep -r --include='a'*.md foo ."
 # the flag after a pipe, &&, ;, a newline, a group or an env assignment
-expect 2 'cat f | grep --include=*.md foo'
-expect 2 'git status && grep -r --include=*.md foo .'
-expect 2 'true; grep -r --include=*.md foo .'
-expect 2 $'echo hi\ngrep -r --include=*.md foo .'
-expect 2 '(grep -r --include=*.md foo .)'
-expect 2 'LC_ALL=C grep -r --include=*.md foo .'
-expect 2 $'grep -r \\\n  --include=*.md foo .'
+refuses "--include='*.md'" 'cat f | grep --include=*.md foo'
+refuses "--include='*.md'" 'git status && grep -r --include=*.md foo .'
+refuses "--include='*.md'" 'true; grep -r --include=*.md foo .'
+refuses "--include='*.md'" $'echo hi\ngrep -r --include=*.md foo .'
+refuses "--include='*.md'" '(grep -r --include=*.md foo .)'
+refuses "--include='*.md'" 'LC_ALL=C grep -r --include=*.md foo .'
+refuses "--include='*.md'" $'grep -r \\\n  --include=*.md foo .'
 # another command than grep, and a heredoc whose operator line carries the flag
-expect 2 'rg --include=*.md foo'
-expect 2 $'cat <<EOF | grep --include=*.md foo\nbody\nEOF'
+refuses "--include='*.md'" 'rg --include=*.md foo'
+refuses "--include='*.md'" $'cat <<EOF | grep --include=*.md foo\nbody\nEOF'
 # a line after a heredoc body is live again
-expect 2 $'cat <<EOF\n--include=*.md\nEOF\ngrep --include=*.md foo'
+refuses "--include='*.md'" $'cat <<EOF\n--include=*.md\nEOF\ngrep --include=*.md foo'
 # a comment on an earlier line does not hide the next line
-expect 2 $'# note\ngrep --include=*.md foo'
+refuses "--include='*.md'" $'# note\ngrep --include=*.md foo'
+
+# nested contexts: a substitution inside double quotes is code, and what it holds is scanned
+refuses "--include='*.md'" 'echo "$(grep -r --include=*.md foo .)"'
+refuses "--include='*.md'" 'echo `grep -r --include=*.md foo .`'
+refuses "--include='*.md'" 'echo "a `grep -r --include=*.md foo .` b"'
+refuses "--include='*.md'" 'echo $(grep -r --include=*.md foo .)'
+refuses "--include='*.md'" 'echo "$(echo "$(grep --include=*.md foo)")"'
+refuses "--include='*.md'" $'cat <<EOF >/dev/null\nx\nEOF\necho "$(grep --include=*.md foo)"'
+# arithmetic is not a heredoc: a bad flag on a later line is still seen
+refuses "--include='*.md'" $'echo $((1<<2))\ngrep -r --include=*.md foo .'
+refuses "--include='*.md'" $'(( x = 1 << 2 ))\ngrep -r --include=*.md foo .'
+refuses "--include='*.md'" $'echo "$((1<<2))"\ngrep -r --include=*.md foo .'
+refuses "--include='*.md'" $'((a); (b))\ngrep -r --include=*.md foo .'
+# a live variable in the value: no single-quoted rewrite, which would freeze the variable
+refuses "guard-glob" 'grep -r --include=*.$ext foo .'
+refuses_without "'*.\$ext'" 'grep -r --include=*.$ext foo .'
+refuses_without "'*.\`x\`'" 'grep -r --include=*.`x` foo .'
+# the suggestion stops at the closing backtick of the substitution it sits in
+refuses_ending "--include='*.md'" 'x=`grep -r foo --include=*.md`'
+refuses_ending "--include='*.md'" 'x=$(grep -r foo --include=*.md)'
 
 # passed: the quoted forms
 expect 0 "grep -r --include='*.md' foo ."
@@ -97,6 +135,33 @@ expect 0 $'cat <<"EOF"\ngrep --include=*.md foo\nEOF'
 expect 0 $'cat <<-EOF\n\tgrep --include=*.md foo\n\tEOF'
 expect 0 $'git commit -F - <<EOF\nfix: quote --include=*.md\n\nBead: x\nEOF'
 expect 0 $'cat <<A <<B\n--include=*.md\nA\n--include=*.md\nB'
+# passed: a heredoc inside a substitution, its body quoting the flag inside double quotes
+expect 0 $'git commit -m "$(cat <<\'EOF\'\nRefuse "grep -r --include=*.md foo" before it runs\nEOF\n)"'
+expect 0 $'git commit -m "$(cat <<EOF\nRefuse "grep -r --include=*.md foo"\nEOF\n)"'
+expect 0 $'echo $(cat <<-EOF\n\tsay --include=*.md\n\tEOF\n)'
+# passed: quotes inside a substitution inside double quotes
+expect 0 'echo "$(echo "say --include=*.md now")"'
+expect 0 'echo "$(echo '"'"'say --include=*.md now'"'"')"'
+expect 0 'echo `echo "say --include=*.md"`'
+# passed: $'...' strings, also holding an escaped quote
+expect 0 $'echo $\'say --include=*.md\''
+expect 0 $'git commit -m $\'it\\\'s --include=*.md now\''
+refuses "--include='*.md'" $'git commit -m $\'a \\\\\' --include=*.md'   # \\ is a backslash; the string ends at the next quote
+# passed: arithmetic holding <<, and ${...} holding a ? or a glob
+expect 0 'echo $((1<<2))'
+expect 0 '(( x = 1 << 2 ))'
+expect 0 $'echo $((1<<2)) --include=Makefile\nls'
+expect 0 'grep -r --include=${x:?} foo .'
+expect 0 'grep -r --include=${x:-*.md} foo .'
+expect 0 'grep -r --include=$x foo .'
+expect 0 'grep -r --include=$? foo .'
+# passed: a [[ ]] test is a pattern match, not a command; a command after it is still scanned
+expect 0 '[[ $a == --include=*.md ]]'
+expect 0 '[[ $a == --include=*.md ]] && ls'
+refuses "--include='*.md'" '[[ -f x ]] && grep --include=*.md foo'
+# an unclosed substitution or [[ lets the command pass rather than refuse on a guess
+expect 0 'echo "$(grep foo'
+expect 0 'echo $((1 + 2'
 # passed: a comment
 expect 0 'ls # grep --include=*.md foo'
 expect 0 $'ls # grep --include=*.md\nls'
@@ -124,6 +189,23 @@ fx_check "input that is not JSON passes" test "$(hook_json 'grep --include=*.md 
 fx_check "empty stdin passes" test "$(hook_json '')" = 0
 fx_check "JSON with no command passes" test "$(hook_json '{"tool_name":"Bash","tool_input":{}}')" = 0
 fx_check "a command that is not a string passes" test "$(hook_json '{"tool_name":"Bash","tool_input":{"command":7}}')" = 0
+
+# a missing jq or awk passes a command the hook would refuse: the PATH holds bash, cat and one of them
+bad_json=$(tool_json Bash 'grep -r --include=*.md foo .')
+fx_scratch_dir guard-glob; sandbox=$scratch   # removed by the lib's EXIT trap
+mkdir "$sandbox/no-jq" "$sandbox/no-awk"
+for tool in bash cat awk; do ln -s "$(command -v "$tool")" "$sandbox/no-jq/$tool"; done
+for tool in bash cat jq; do ln -s "$(command -v "$tool")" "$sandbox/no-awk/$tool"; done
+fx_check "with jq and awk the fixture command is refused" test "$(hook_rc Bash 'grep -r --include=*.md foo .')" = 2
+fx_check "without jq on the PATH the command passes" test "$(PATH=$sandbox/no-jq "$hook" <<<"$bad_json" >/dev/null 2>&1; echo $?)" = 0
+fx_check "without awk on the PATH the command passes" test "$(PATH=$sandbox/no-awk "$hook" <<<"$bad_json" >/dev/null 2>&1; echo $?)" = 0
+
+# scan time grows linearly with one long line: 400 KB of words finishes in a few seconds
+long_cmd="echo $(printf 'word %.0s' $(seq 1 80000))--include=*.md"
+start=$SECONDS
+long_rc=$(hook_rc Bash "$long_cmd")
+fx_check "a 400 KB line is scanned and its flag refused" test "$long_rc" = 2
+fx_check "a 400 KB line is scanned in under 4 seconds" test $((SECONDS - start)) -lt 4
 
 hooks_json=$repo_root/hooks/hooks.json
 fx_check "hooks.json runs guard-glob on Bash before tool use, through the plugin root" jq -e '
