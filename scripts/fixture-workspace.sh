@@ -10,7 +10,7 @@
 # A skill run on any seed is briefed with OUT, the fixture root, as the session's repo (a
 # workspace session, ADR 0008), never a checkout inside it; scripts/test-fixture-story-cut.sh,
 # test-fixture-story-cutter.sh, test-fixture-retro.sh and test-fixture-triage.sh print such briefs.
-# `scripts/test-fixture-backlog.sh` builds without a flag and briefs its run on OUT/consumer alone, a
+# scripts/test-fixture-backlog.sh builds without a flag and briefs its run on OUT/consumer alone, a
 # repo session.
 #
 # --stage-boundary seeds the state /spec-to-stories leaves behind, before /spec-to-tasks runs:
