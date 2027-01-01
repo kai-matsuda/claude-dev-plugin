@@ -1387,7 +1387,7 @@ hasc "frontier unclaim rule" '**Unclaim.**'
 hasc "frontier admits ready-for-agent only" 'it is labelled `ready-for-agent`'
 lacks "frontier keyed on ready-for-human alone" 'it is not labelled `ready-for-human`'
 hasc "finished story tolerates untriaged children" "$pin_needs_triage_wontfix"
-# the resume sentence names the backlog's implement-task agent too, as the harness doc's Cut-off
+# the resume sentence also names an agent running /dev:implement-task, as the harness doc's Cut-off
 # agents rule does, so a reader of this doc is not told a story orchestrator is the only one (dev-kp1p)
 hasc "orchestration doc: the resume sentence names the backlog's implement-task agent" "only a cut-off story orchestrator it spawned (for the backlog orchestrator, an agent running"
 lacks "orchestration doc: no sentence says a story orchestrator is the only resumed agent" 'only a cut-off story orchestrator it spawned. A child'
