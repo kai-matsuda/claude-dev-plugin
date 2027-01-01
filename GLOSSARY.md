@@ -367,10 +367,11 @@ _Avoid_: zero findings, nit-free, pass/fail
 The session that runs `/dev:implement-spec`, the epic tier's orchestrator: it spawns one story
 orchestrator per startable story, runs the epic review once every story has delivered,
 holding each PR a draft until its verdict is clean, and reads the end state; nothing below
-it touches a task. It is the only agent whose turn a `SendMessage` reply reaches, so it
+it touches a task. It is a **top-level orchestrator**, as the backlog orchestrator is: the
+session itself, the only agent of its run whose turn a `SendMessage` reply reaches, so it
 alone resumes a cut-off story orchestrator, and its `TaskStop` reaches every agent of the
 run.
-_Avoid_: feature orchestrator, top-level orchestrator, main session, driver
+_Avoid_: feature orchestrator, main session, driver
 
 **Story orchestrator**:
 The story tier's orchestrator: it works one story's frontier in its owner repo, one task
@@ -491,22 +492,26 @@ _Avoid_: forge-check wait, CI wait, check poll
 **Cut-off**:
 An Agent call that returns an API error (a session or rate limit) in place of its report.
 The child and everything below it stop where they are, state intact: a story orchestrator
-is resumed by the epic orchestrator, every other agent is replaced by a fresh one in the same
-worktree, and a cut-off task rejoins the frontier with its failure count unchanged. A
+is resumed by the epic or backlog orchestrator that spawned it, every other agent is
+replaced by a fresh one in the same worktree, and a cut-off task rejoins the frontier with
+its failure count unchanged. A
 task orchestrator's `failed` line is its own verdict on its task, not a cut-off, and neither is a
 story orchestrator the user stopped: that one is replaced on the next typed command.
 _Avoid_: crash, timeout
 
 **Stop sweep**:
-What the epic orchestrator does before resuming a cut-off story orchestrator: `ListAgents`, then
-`TaskStop` on every agent it did not itself spawn (so a story orchestrator it spawned, one it waits on included, is spared), since a child whose parent's turn was
-cut off is owned by no one else and stays listed as running however quiet it is.
+What a top-level orchestrator, epic or backlog, does before resuming a cut-off story
+orchestrator: `ListAgents`, then `TaskStop` on every agent it did not itself spawn (so a
+story orchestrator it spawned, one it waits on included, is spared), since a child whose
+parent's turn was cut off is owned by no one else and stays listed as running however quiet
+it is.
 _Avoid_: cleanup, kill, orphan reaping
 
 **Idle rule**:
-Every subagent below the epic orchestrator runs Bash in the foreground only, never a background call
-or a `Monitor`: a turn that ends with one still running counts as idle, so the parent is
-resumed with an interim report and marked finished, and the real report escapes to the
+Every subagent below the epic or backlog orchestrator runs Bash in the foreground only,
+never a background call or a `Monitor`: a turn that ends with one still running counts as
+idle, so the parent is resumed with an interim report and marked finished, and the real
+report escapes to the
 top-level session; a lint or test run passes `timeout: 600000`, since one left at the
 120-second default is backgrounded. A turn that ends with an Agent child mid-turn is not
 idle; that is how a nested orchestrator waits (ADR 0012).
@@ -595,9 +600,10 @@ questions; in this repo it means tasks.)
 _Avoid_: ready list, todo, backlog
 
 **Invocation**:
-One typed `/dev:implement-spec`, `/dev:implement-story` or `/dev:implement-task`, from the
-command to its end state. It includes everything the command does before it reports: its
-re-polls of pending checks, and its continuation from the person's next message after a
+One typed `/dev:implement-spec`, `/dev:implement-story`, `/dev:implement-task` or
+`/dev:implement-backlog`, from the command to its end state. It includes everything the
+command does before it reports: its re-polls of pending checks, and its continuation from
+the person's next message after a
 session limit cut it off. Every fix-up budget is bounded per invocation: three fix-ups per
 unit, and only a person typing the command again grants more. A later invocation reads
 what earlier ones left in the beads as history, never as spent budget, so a story whose
@@ -615,7 +621,9 @@ The end of an invocation of `/dev:implement-spec` or `/dev:implement-story` whos
 nothing in flight, while the feature waits on a person's action: a `ready-for-human`
 task is open, or a story waits on another story's closure (merge its PR, then
 `/dev:close-story`). The invocation reports the action and what waits behind it; rerunning the
-command after the person takes it resumes the feature.
+command after the person takes it resumes the feature. An invocation of
+`/dev:implement-backlog` ends in one when nothing is in flight and every task left in its
+plan waits only on open PRs for the person to merge.
 _Avoid_: pause, handoff, blocked run
 
 **Stall**:
@@ -624,7 +632,9 @@ nothing in flight and no `ready-for-human` task open, while some task the story 
 waits for is open (Finished story above), a tier gate has failed a fourth time,
 red or review, after its three fix-ups, or the push was refused. The invocation reports each
 stuck task with its open blocker, a red check as `failed: <check> <command>`, a review
-as `failed: review mattpocock-skills:code-review`, or the refused push with its command.
+as `failed: review mattpocock-skills:code-review`, or the refused push with its command. An
+invocation of `/dev:implement-backlog` ends in one when nothing is in flight and a task it
+started failed, even when other tasks wait only on a merge.
 _Avoid_: deadlock, hang
 
 **Repo manifest**:

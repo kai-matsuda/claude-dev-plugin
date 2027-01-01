@@ -97,3 +97,5 @@ docs/adr/0019-the-backlog-runs-as-a-stateless-scheduler-over-standalone-tasks.md
 docs/adr/0019-the-backlog-runs-as-a-stateless-scheduler-over-standalone-tasks.md schedule  # the verb, not the task graph
 docs/adr/0019-the-backlog-runs-as-a-stateless-scheduler-over-standalone-tasks.md task row  # ADR 0014's word for the task tier
 skills/implement-backlog/SKILL.md backlog  # the skill's name, and part of the terms backlog orchestrator and backlog frontier
+references/harness.md backlog  # part of the term backlog orchestrator, also shortened in "epic or backlog"
+references/orchestration.md backlog  # part of the term backlog orchestrator, also shortened in "epic or backlog"

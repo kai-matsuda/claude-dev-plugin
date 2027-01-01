@@ -215,7 +215,8 @@
 #  20. `/implement-backlog`: typed by a person only, its refusals, each skipped: line, the prediction
 #      brief's read-only rule and the fallback with no Agent tool, the plan script, its native edge
 #      records, the wording of a missing url, the duplicate? line and the confirmation step; no bead
-#      write (dev-o703.1.5).
+#      write (dev-o703.1.5). After the confirmation: the owner worktrees, the spawn and its brief,
+#      the report lines and the two named end states (dev-o703.1.6).
 # Usage: scripts/lint-skill-docs.sh [implement-spec SKILL.md [WORKFLOW.md]]
 # A section whose doc is missing fails naming it ("missing document: <path>") rather than being
 # skipped, so a renamed skill or reference doc cannot turn its checks off (dev-dov); each section
@@ -1346,6 +1347,7 @@ has "preflight remedy" "$pin_add_dir_remedy"
 hasc "delivery authority rule" "$head_delivery_authority"
 # /dev:implement-task is typed to deliver a PR too (dev-b8d.1.6 review 2)
 para_has "$head_delivery_authority" "/dev:implement-task is typed to deliver a PR" 'and `/dev:implement-task` are typed to deliver a PR'
+para_has "$head_delivery_authority" "a confirmed backlog plan authorises every task's PR" 'authorises the push and the PR of every task that invocation starts'
 # the paragraph and the ## Delivery section are named apart, so a citation names one of them
 lacksf "a paragraph named like the Delivery section" '**Delivery.**'
 lacks "profile-gated push in the orchestration doc" "$pin_profile_gated_push"
@@ -1751,6 +1753,8 @@ lacks "the Idle rule's retired story's-checks clause" "these are the story's che
 # the cut-off rule with its stop sweep, and the commits rule with its clean-tree check
 hasc "cut-off rule" "$head_cut_off_agents"
 para_has "$head_cut_off_agents" "the stop sweep" 'First the **stop sweep**'
+para_has "$head_cut_off_agents" "a top-level orchestrator of either kind resumes" 'only a **top-level orchestrator**, epic or backlog, resumes an agent'
+para_has "$head_cut_off_agents" "the resume line of a standalone task" '`resume: re-read the task from its bead and carry on`'
 hasc "commits rule" "$head_commits"
 para_has "$head_commits" "the clean-tree check" '`git status --porcelain --untracked-files=no` prints nothing'
 # a message with a trailer paragraph goes through a file the Write tool wrote, since the worktree
@@ -3305,7 +3309,7 @@ else
   done <<<"$script_strings"
 fi
 
-# ---- 20. `/implement-backlog`: refusals, skipped: lines, plan and confirmation (dev-o703.1.5) ----
+# ---- 20. `/implement-backlog`: refusals, skipped: lines, plan, confirmation (dev-o703.1.5) and run ----
 if doc 20 "/implement-backlog" "$skills/implement-backlog/SKILL.md"; then
 hasc "only a person starts the backlog" "$pin_frontmatter_disable_model_invocation"
 hasc "the backlog takes the session mode from the one test" "$pin_cite_one_test"
@@ -3342,6 +3346,32 @@ hasc "silence does not confirm the plan" 'No answer is not a yes.'
 hasc "an edit can override an overlap edge" '`override <id> <id>`'
 hasc "overriding a duplicate drops its real overlaps too" "all of the pair's overlap edges, so overriding a suspected duplicate also drops"
 hasc "a declined plan changes nothing" '`declined: nothing was changed`. No bead, branch or worktree is changed.'
+# the run after the confirmation (dev-o703.1.6)
+hasc "the backlog orchestrator edits no file" 'The backlog orchestrator edits no file and writes no bead'
+hasc "the plan is never stored" 'plan is computed again by every invocation and never stored.'
+hasc "the confirmed plan authorises the deliveries" "($cite_delivery_authority)"
+hasc "a backlog session with no Agent tool starts nothing" '`failed: no Agent tool`'
+hasc "the backlog settles its resumes by the Cut-off agents rule" "the harness doc's $rule_cut_off"
+hasc "the owner worktree has one path per task" '`<owner>/.worktrees/backlog-<id>`'
+hasc "an existing task branch is checked out as it is" '`git -C <owner> worktree add <owner>/.worktrees/backlog-<id> feat/<id>`'
+hasc "a worktree outside the owner worktree goes before the spawn" 'Remove a worktree an earlier run of the task left outside its owner worktree'
+hasc "every task starts at once" 'one agent per frontier task and per branch update, all in one message, with no cap'
+hasc "a started task is spawned at opus" "$pin_spawn_at_opus"
+hasc "the brief runs /dev:implement-task" '> Call the Skill tool with `dev:implement-task`'
+hasc "the brief names the owner worktree" '`Owner <owner>/.worktrees/backlog-<id>`'
+hasc "a failure stops no other task" 'A failure stops nothing else'
+hasc "a delivered task's worktree is removed only when clean" 'removed when it is clean, and its branch is kept'
+hasc "a failed task's worktree stays" 'After a failure or a cut-off the owner worktree stays'
+hasc "the backlog never waits for a merge" 'It never waits for a merge'
+hasc "the report names a delivered PR" 'PR: <id> <PR url>'
+hasc "the report names a failed task" 'failed: <id> <reason>'
+hasc "the report names a waiting task" 'waiting: <id> after <pred-id> <PR url>'
+sec_has '## 7. Report' "the report names the merge to make next" 'merge next: <PR url> unblocks <ids>'
+hasc "the report gives the command that continues" 'resume: /dev:implement-backlog <ids>'
+hasc "the backlog ends as a human stop" '**Human stop**, `ended: human stop`'
+hasc "the backlog ends as a stall" '**Stall**, `ended: stall`'
+hasc "a stall outranks the waiting merges" 'even when other tasks wait on merges'
+hasc "a PR closed unmerged is the person's to settle" 'A predecessor whose PR was closed unmerged is on a `settle:` line'
 lacksf "a bead write in the backlog" 'bd -C <owner> update'
 plumbing_copies
 fi

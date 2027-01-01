@@ -3,9 +3,10 @@
 How the agents that run a feature behave: one loop, run at three tiers. Read by every
 orchestrating skill: `/dev:implement-spec` (the **epic orchestrator**),
 `/dev:implement-story` and `/dev:implement-task` (the **story orchestrator**) and
-`/dev:task-orchestrator` (the **task orchestrator** it spawns). A skill owns its own
-steps; the rules here are the ones they share. Terms are those of `GLOSSARY.md` in the
-plugin repo. The cut skills, `/dev:spec-to-stories` and `/dev:spec-to-tasks`, read only
+`/dev:task-orchestrator` (the **task orchestrator** it spawns). `/dev:implement-backlog`
+(the **backlog orchestrator**) is no tier and reads only the rules it cites. A skill owns
+its own steps; the rules here are the ones they share. Terms are those of `GLOSSARY.md` in
+the plugin repo. The cut skills, `/dev:spec-to-stories` and `/dev:spec-to-tasks`, read only
 the Orchestrator role's epic-level sentence and its "Working-directory preflight", and
 the task cut also reads the Waiting rule in `harness.md` for its cutter waves.
 
@@ -109,8 +110,9 @@ each task's reviewed branch (Landing a task, above).
 - The **epic orchestrator** is the session running `/dev:implement-spec`: it spawns one story
   orchestrator per startable story (none for a story, startable or finished, whose orchestrator from an earlier
   invocation still runs, which it waits on), runs the epic tier's review and reads the end state;
-  nothing below it touches a task. It is the one agent a `SendMessage` reply reaches, so it
-  alone resumes a cut-off story orchestrator (Cut-off agents, in `harness.md`), and its
+  nothing below it touches a task. It is the one agent of its run a `SendMessage` reply
+  reaches, so it alone resumes a cut-off story orchestrator there (Cut-off agents, in
+  `harness.md`, which gives the backlog orchestrator the same part in its own run), and its
   `TaskStop` reaches every agent of the run, since both belong to being the session.
 - The **story orchestrator** implements one story: it works the story's frontier in its
   owner repo, one task orchestrator per task, lands each reviewed task branch serially and
@@ -157,16 +159,19 @@ alike: it spawns, ends its turn and is resumed by each child's completion notifi
 since an Agent call returns at once in this harness (Waiting, in `harness.md`). A nested
 orchestrator never resumes a child with `SendMessage`: the reply lands in the top-level
 session, not in the orchestrator, whose turn is over (INFRA-27's run, 2026-10-19; ADR 0012
-in the plugin repo). Only the epic orchestrator resumes an agent, and only a cut-off story
-orchestrator. A child that needs another pass gets a fresh subagent, same model, same
-worktree, with the findings in its brief.
+in the plugin repo). Only a top-level orchestrator, epic or backlog, resumes an agent, and
+only a cut-off story orchestrator it spawned. A child that needs another pass gets a fresh
+subagent, same model, same worktree, with the findings in its brief.
 
 **Delivery authority.** The typed command is the authority for what it delivers. `/dev:implement-spec`,
 `/dev:implement-story` and `/dev:implement-task` are typed to deliver a PR, so the commits, the push of the
 integration branch (or the standalone task's branch) and the PR are what the user asked for, the "explicitly asked" of the
 Beads profile block in the user-level `CLAUDE.md`: the orchestrator pushes and opens the
-PR as steps of the run (ADR 0009 in the plugin repo). A story orchestrator spawned by
-the epic orchestrator has no user to ask in any case (INFRA-28's run 2, 2026-10-20: its
+PR as steps of the run (ADR 0009 in the plugin repo). For `/dev:implement-backlog`, typing
+the command and then confirming its plan
+authorises the push and the PR of every task that invocation starts; the typing alone does
+not, since the plan names which tasks run. A story orchestrator spawned by the epic or the
+backlog orchestrator has no user to ask in any case (INFRA-28's run 2, 2026-10-20: its
 deliver step waited for an approval that could not come, and the feature needed a hand push
 and a third run). A push or PR command that fails (no `origin`, no login, a prompt the user
 denied) ends the run with a `failed: push <command>: <error>` line, the merges safe on

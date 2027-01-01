@@ -1,20 +1,19 @@
 ---
 name: implement-backlog
-description: "Plan a repo's standalone tasks for concurrent implementation: predict what each one changes, order those that overlap and show the plan to confirm, edit or decline."
+description: "Implement a repo's standalone tasks concurrently, one PR each: predict what each one changes, order those that overlap, show the plan to confirm, edit or decline, then start every task that waits for no merge."
 disable-model-invocation: true
 ---
 
 `/dev:implement-backlog [<task-id> …]` shows one plan for a repo's **standalone tasks**:
 which can start now, which wait for another's PR to merge, and why. The person confirms it,
-edits it or declines it.
+edits it or declines it. Once it is confirmed, every task that can start gets a spawned
+`/dev:implement-task`, all at once, each delivering a PR of its own.
 Nothing starts before the person confirms, and the plan is always shown, also when it holds
 one task or only `skipped:` lines.
 
-This version ends at the confirmation: it starts no task, and a confirmed plan is answered
-with the commands that start its tasks (step 5).
-
 Vocabulary (`${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md`): **standalone task**, **task graph**,
-**write set**, **overlap edge**, **backlog frontier**, **invocation**. The session is the
+**write set**, **overlap edge**, **backlog frontier**, **branch update**,
+**owner worktree**, **invocation**, **human stop**, **stall**. The session is the
 **backlog orchestrator** (ADR 0019): it has no tier, no gate and no state of its own. The
 plan is computed again by every invocation and never stored.
 
@@ -36,6 +35,9 @@ plan is computed again by every invocation and never stored.
   merge guard's or a PR diff's (step 2), which moves remote-tracking refs only. What `bd`
   itself rewrites under `.beads/` on a read, such as `last-touched`, is its own bookkeeping,
   not a change of the session's.
+- **Edits nothing.** The backlog orchestrator edits no file and writes no bead, also after
+  the confirmation: it makes each task's owner worktree, with its branch, and removes the
+  worktree again. Everything else is done by the `/dev:implement-task` agents it spawns.
 - Every `bd` command is `bd -C <owner> …` and every `git` command `git -C <owner> …`, one
   command per Bash call, paths spelled out literally (the Literal paths rule in
   `${CLAUDE_PLUGIN_ROOT}/references/harness.md`). Forge commands run as the orchestration
@@ -64,7 +66,9 @@ it, the first rule that fits deciding. A `skipped:` line names the id and the re
 - its PR has merged: `skipped: <id> PR <url> already merged`;
 - `closed` with no open PR: `skipped: <id> is closed with no open PR`;
 - `feat/<id>` is checked out in a worktree of `git -C <owner> worktree list --porcelain`,
-  `<owner>` itself included: `skipped: <id> is checked out at <path>`.
+  `<owner>` itself included: `skipped: <id> is checked out at <path>`. The task's own
+  owner worktree, `<owner>/.worktrees/backlog-<id>` (step 6), does not count: an earlier
+  invocation left it, and this one reuses it.
 
 The rest are planned. An `in_progress` one is a **resume**.
 
@@ -228,6 +232,131 @@ well, so name what is open.
   Then repeat steps 3 and 4 with the write sets already predicted, and ask again.
 - **Decline.** End with
   `declined: nothing was changed`. No bead, branch or worktree is changed.
-- **Confirm.** End with `confirmed: nothing was started`, then one
-  `/dev:implement-task <task-id>` line per task under `start now:`, `resumes:` and
-  `branch updates:`, for the person to type.
+- **Confirm.** The yes is the authority to push and open the PR of every task this
+  invocation starts (the orchestration doc's Delivery authority), so ask nothing again. Go
+  on to step 6, or to step 7 when `start now:`, `resumes:` and `branch updates:` are all
+  empty.
+
+## 6. Start the tasks
+
+With no Agent tool in the session, start nothing and make no worktree: end with
+`failed: no Agent tool` and the `resume:` line of step 7. A task is never done inline.
+
+The tasks to start are those under `start now:`, `resumes:` and `branch updates:`, and no
+other joins them in this invocation.
+
+1. **Settle the resumes.** An earlier invocation typed in this session may have left an
+   agent on a task to start, a resume above all. `ListAgents` shows it under the
+   `description` `Task <id>`:
+   - still running: spawn none for the task. Its report comes to this session, which waits
+     on it as on those it starts;
+   - cut off: resume it as the harness doc's Cut-off agents says, the stop sweep first and
+     before any spawn of substep 3, and wait on it in the same way. An agent still running
+     puts the sweep off until it has reported, as in **Cut off** below;
+   - none, or one the user stopped: the task is spawned in substep 3, and
+     `/dev:implement-task` picks up the commits the earlier run left.
+2. **Make the owner worktrees**, one per task to spawn, always at
+   `<owner>/.worktrees/backlog-<id>` and on `feat/<id>`. First
+   `git -C <owner> fetch origin`, run as the Forge decision says and skipped with no
+   `origin`; one that fails ends the invocation with `failed: fetch origin: <error>`, since
+   a stale base may lack a merged predecessor. Then `git -C <owner> worktree prune`, and per
+   task:
+   - Remove a worktree an earlier run of the task left outside its owner worktree, with
+     `git -C <owner> worktree remove <path>`, which keeps the branch. It is an entry of
+     `git -C <owner> worktree list --porcelain` on `task/<id>`, or on a
+     `worktree-agent-<id>` branch whose commits beyond `feat/<id>` (or, without one, beyond
+     the default branch) carry the task's `Bead:` trailer.
+   - A worktree already at that path and on `feat/<id>` is reused as it is.
+   - With a `feat/<id>` branch, local or on `origin`, check it out:
+     `git -C <owner> worktree add <owner>/.worktrees/backlog-<id> feat/<id>`
+   - With none, make it from the default branch, `<base>` being `origin/<default branch>`
+     or, with no `origin`, `<default branch>`, and `<path>` the one above:
+     `git -C <owner> worktree add --no-track -b feat/<id> <path> <base>`
+
+   Every `worktree prune` and `worktree remove` of this skill runs with the sandbox
+   disabled, which denies deletes under the git common directory's `worktrees/`, and none
+   with `--force`. A task whose worktree git refuses to make or remove is not started: its
+   line is `failed: <id> <git's error>`. In a repo whose `.gitignore` lacks `/.worktrees/`,
+   `git status` lists that directory until a started task's PR, which adds the line, has
+   merged.
+3. **Spawn** everything left to start:
+   one agent per frontier task and per branch update, all in one message, with no cap,
+   less those substep 1 settled: Agent calls with `subagent_type: "general-purpose"` (the
+   orchestration doc's Subagent type) at `model: opus`, with `description: "Task <id>"`,
+   the key substep 1 matches on. The brief, filled in:
+
+   > Call the Skill tool with `dev:implement-task` and follow it for the task `<id>`, as its
+   > spawned form.
+   > `Owner <owner>/.worktrees/backlog-<id>`
+   > The plugin root is `<plugin root>`. Commit under the Commits rule of
+   > `<plugin root>/references/harness.md`. End on the skill's report block, or on the one
+   > line it refuses with, and nothing after it.
+
+   Then end your turn. Each report arrives as a completion notification and resumes you (the
+   harness doc's Waiting; never a poll).
+
+**Act on each report** as it comes. A failure stops nothing else: the other tasks run on,
+and the failed task's successors wait, since it is not delivered.
+
+- **Delivered**: the block has a `PR:` line, or `branch:` with no forge, and no `failed:`
+  line. The owner worktree is removed when it is clean, and its branch is kept. Clean is
+  `git -C <worktree> status --porcelain --untracked-files=all` printing nothing and no other
+  entry of `git -C <owner> worktree list --porcelain` lying inside it, since removing it
+  would delete that one too. Otherwise it stays, on a `worktrees:` line.
+- **Split**: the block has `split:` lines. Its worktree goes the same way, and the new beads
+  are not started in this invocation.
+- **Failed**: a `failed:` line, a refusal, or no block.
+  After a failure or a cut-off the owner worktree stays, for the next invocation to reuse.
+  The one exception is `merge state unknown`: remove the worktree as a delivered task's, and
+  name `/dev:implement-task <id>` on the `failed:` line for the person to type, since only
+  that typed form can ask whether the PR merged.
+- **Cut off**: an API error in place of a report. Once every other agent has reported, so
+  that the stop sweep ends no running task's agents, resume it as the harness doc's
+  Cut-off agents says and wait again. One cut off a second time is
+  `failed: <id> cut off by <error>`.
+
+Go on to step 7 when everything this invocation started or waits on has reported.
+It never waits for a merge.
+
+## 7. Report
+
+Run the plan script once more on the records already held, changed only by what the reports
+say: a delivered task is `closed` and its PR `open`, under the url of its report (the branch
+name with no forge), and a split task's records are replaced by the same ones for each of
+its new beads. Its lines give the `waiting:`, `settle:` and `merge next:` lines below,
+worded as in step 4. Show every line that has content:
+
+```
+backlog run: <owner>
+
+PR: <id> <PR url>
+failed: <id> <reason>
+split: <id> into <new-id> …
+waiting: <id> after <pred-id> <PR url>
+settle: <id> <PR url | no PR> holds <ids>
+merge next: <PR url> unblocks <ids>
+duplicate? <id> ~ <id>: <why>
+skipped: <id> <reason>
+worktrees: <id> <path> <why it was kept>
+resume: /dev:implement-backlog <ids>
+ended: <end state>
+```
+
+- With no forge, `PR:` names the branch and its tip, `PR: <id> feat/<id> <tip SHA>`.
+- The `checks:`, `stray:` and `stash:` lines of a task's block are passed on as they are,
+  the id ahead of the content, and its `worktrees:` lines join those above.
+- A predecessor whose PR was closed unmerged is on a `settle:` line: no merge will release
+  its successors, so the person reopens the PR or changes the beads.
+- `resume:` is the exact command that continues: the ids of every planned task not
+  delivered, failed and waiting alike, and of a split's new beads. Ids are spelled out
+  because `bd ready` omits a claimed task. A `merge state unknown` task is left out, and
+  with no id left there is no `resume:` line. Typing it again loses nothing: each invocation
+  reads the state from the beads, the branches and the PRs.
+
+The `ended:` line names the end state:
+
+- **Stall**, `ended: stall`: a task this invocation started failed, or could not be started,
+  even when other tasks wait on merges.
+- **Human stop**, `ended: human stop`: none failed, and only merges are awaited.
+- Otherwise it says in a few words what the person has to do: settle a closed PR, or type
+  the `resume:` command for a split's new beads.
