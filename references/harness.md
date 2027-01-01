@@ -237,7 +237,8 @@ hook `<plugin root>/hooks/guard-glob.sh` refuses an unquoted `--include=` or `--
 glob before it runs, in every repo and subagent that has `jq` and `awk` (dev-k4ru). Its
 refusal shows the quoted form only for a plain value; a value with a variable, a `{a,b}` or
 `(a|b)` list or another character zsh reads gets the flag named and no rewrite. It covers
-only those two flags, so quote any other glob flag yourself, such as `--exclude-dir='.work*'`.
+only those two flags, so quote any other glob flag yourself,
+such as `--exclude-dir='.work*'`.
 
 **No leading `cd`.** The plugin's PreToolUse hook `<plugin root>/hooks/guard-cd.sh` refuses a
 Bash command whose first word is `cd`, so use the command's own directory flag or an
