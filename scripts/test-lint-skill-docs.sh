@@ -3061,6 +3061,22 @@ for pair in 'Merge|Check' 'Check|Standards review' 'Standards review|Fix-ups' 'F
   rewrite skills/implement-task/SKILL.md sed -E "s/^([0-9]+\. \*\*)$first\.\*\*/\1@second@.**/; s/^([0-9]+\. \*\*)$second\.\*\*/\1$first.**/; s/@second@/$second/"
   sec=17 expect "the branch update with $second before $first fails" 1 "out of order: the branch update's $first comes before its $second"
 done
+# the stray-commit range is picked by a test, and a cut-off merge is cleared before the reset (dev-o703.1.4)
+fresh
+rewrite references/orchestration.md sed 's/ exits 0 or there is no `<base>`/ exits 0/'
+sec=6 expect "a stray-commit range test with no outcome for a repo with no origin fails" 1 "a test picks the stray-commit range of a standalone task's branch"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/its range the one that check picks/its range the origin one/'
+sec=17 expect "a delivery that names its own stray-commit range fails" 1 "the delivery's stray-commit range is the one the Delivery section picks"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/lacks does not count as a hit/lacks counts as a hit/'
+sec=17 expect "a Cut-off probe that hits an unfinished update fails" 1 "the Cut-off probe passes over an unfinished update"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/a worktree registered there already is reused/a worktree is added/'
+sec=17 expect "a branch update that never reuses a worktree fails" 1 "the merge reuses a worktree an earlier run left"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/<worktree path> add -A`/<worktree path> @`/; s/<worktree path> merge --abort`/<worktree path> add -A`/; s/<worktree path> @`/<worktree path> merge --abort`/'
+sec=17 expect "a cut-off merge aborted before its edits are staged fails" 1 "out of order: a cut-off merge's edits are staged before the abort"
 # the skill exists, so /dev:task-orchestrator's refusal and the glossary naming it pass the
 # namespace rule; without its dir they fail there
 fresh

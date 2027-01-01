@@ -63,8 +63,10 @@ _Avoid_: feature branch (a feature across repos has one per story), story branch
 
 **Task branch**:
 The branch one task is built on, in its own worktree, cut from the integration branch's
-tip. The task orchestrator's agents are the only ones that write to it; it reports the
-tip its review called clean, and the story tier lands that tip.
+tip. The task orchestrator's agents write to it while the task is built; the orchestrator
+reports the tip its review called clean, and the story tier lands that tip. The implementers
+the story tier spawns write to it too: one resolving a landing's conflict, and a branch
+update's.
 _Avoid_: implementer branch
 
 **Test seam**:
@@ -227,10 +229,11 @@ A standalone task that was delivered in full and then wanted again for more work
 `delivered:` note names the same tip as its last `review:` note, and `bd -C <owner> history
 <task-id> --events` (newest first, so "above" reads as "later than") lists a `closed` or a
 `reopened` event above the lowest `updated` event whose New notes
-carry that `delivered:` line. `/dev:implement-task` builds it again through a task
-orchestrator (the Cut-off probe picks the entry) instead of delivering the old tip; a task
-cut off before its close is not reopened and, when its last `review:` note names the branch
-tip, goes straight to delivery.
+carry that `delivered:` line (on bd 1.3.1, `bd reopen` and a `bd update --status open` on a
+closed task both write a `reopened` event). `/dev:implement-task` builds it again through a
+task orchestrator (the Cut-off probe picks the entry) instead of delivering the old tip; a
+task cut off before its close is not reopened and, when its last `review:` note names the
+branch tip, goes straight to delivery.
 _Avoid_: redelivered task, resumed task
 
 **Branch update**:

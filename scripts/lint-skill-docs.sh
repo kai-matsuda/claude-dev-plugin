@@ -1561,7 +1561,8 @@ sec_has "## Delivery" "Delivery verifies the default branch ref before merge-tre
 sec_has "## Delivery" "Delivery's conflict fix is the human's" 'resolve the conflict on the branch, and a rerun pushes it again and reads the merge state again'
 sec_has "## Delivery" "the human's conflict fix is a story's alone (dev-o703.1.4)" 'A story'"'"'s fix is the human'"'"'s (or a task added in add mode): resolve the conflict on the branch'
 sec_has "## Delivery" "a standalone task's conflict goes to the branch update (dev-o703.1.4)" 'A standalone task'"'"'s fix is a branch update (`/dev:implement-task`'"'"'s "Branch update")'
-sec_has "## Delivery" "the stray-commit range after a branch update (dev-o703.1.4)" 'the range is `origin/<default branch>..<branch>`'
+sec_has "## Delivery" "a test picks the stray-commit range of a standalone task's branch (dev-o703.1.4)" '`git -C <owner> merge-base --is-ancestor <base> <default branch>` exits 0 or there is no `<base>`'
+sec_has "## Delivery" "the stray-commit range leaves out default-branch commits the local one lacks (dev-o703.1.4)" 'Otherwise the range is `origin/<default branch>..<branch>`'
 sec_has "## Delivery" "Delivery's conflict does not spend the wait's timeout" 'the wait is not entered and its `timeout` is not spent'
 sec_has "## Delivery" "Delivery bounds the forge gate" 'at most six calls in all'
 sec_has "## Delivery" "the forge gate is the forge-wait script, called with the pushed tip (dev-bveq)" 'wait with the **forge-wait script**, `forge-wait <owner> <gh|tea> <forge-slug> <n> <tip SHA>`'
@@ -2651,7 +2652,13 @@ sec_has "$update_heading" "the resolved tree is checked by the Check record scri
 sec_has "$update_heading" "the review is standards only" 'one **standards reviewer** and no spec reviewer'
 sec_has "$update_heading" "the review reads what each merge resolved by hand" 'show --remerge-diff <merge>'
 sec_has "$update_heading" "three fix-ups at most" 'Three fix-ups at most, red or blocking alike'
-sec_has "$update_heading" "the stray-commit range leaves out the default branch's own commits" '`<plugin root>/scripts/stray-commit.sh <owner> origin/<default branch>..<tip SHA>`'
+sec_has "$update_heading" "the stray-commit range is the one the Delivery section picks" "the range the Delivery section's stray-commit check picks"
+hasc "the delivery's stray-commit range is the one the Delivery section picks" "its range the one that check picks for a standalone task's branch"
+hasc "the Cut-off probe passes over an unfinished update, whose commits the Land script reads as stray" 'A branch holding default-branch commits `<branch>` lacks does not count as a hit'
+sec_has "$update_heading" "the merge reuses a worktree an earlier run left" 'a worktree registered there already is reused'
+sec_has "$update_heading" "a cut-off merge is aborted before the reset, which git refuses in the middle of one" '`git -C <worktree path> merge --abort`'
+sec_before "$update_heading" "a cut-off merge's edits are staged before the abort, which git refuses over unstaged ones" '`git -C <worktree path> add -A`' '`git -C <worktree path> merge --abort`'
+sec_has "$update_heading" "a branch that holds the default branch already skips the merge" 'skip the rest of this step and go to step 2'
 sec_has "$update_heading" "the landing is a fast-forward to the reviewed tip" 'git -C <owner> merge --ff-only <tip SHA>'
 sec_has "$update_heading" "the push is plain, with no force" '`git -C <owner> push -u origin <branch>`, with no force of any kind'
 sec_has "$update_heading" "the forge gate reads the pushed tip" "the Delivery section's forge gate"
