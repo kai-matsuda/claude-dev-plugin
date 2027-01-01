@@ -1379,7 +1379,17 @@ hasc "a case that spawns no agent is run at the gate" 'spawns no agent passes wi
 hasc "an owed run is no blocking finding" 'with no assert record, so no blocking finding (dev-hscs)'
 hasc "an owed run is a task note" '`owed <script>:<case>:'
 hasc "the task orchestrator's report line ends with the owed cases" 'ends its report line with'
-hasc "an owed run is unsettled until an assert pass note" 'An owed run is **unsettled** while its task has no later `assert <script>:<case>: pass`'
+hasc "an owed run is unsettled until an assert pass or final fail note" 'An owed run is **unsettled** while its task has no later `assert <script>:<case>: pass`'
+hasc "an owed run's final fail note settles it" 'or `assert <script>:<case>: fail, final` note; the gate'"'"'s own `assert <case>:` note names'
+# a branch the remote no longer has (a merge deleted it) is told from a real fetch error by ls-remote:
+# the first runs at the last delivered: tip, the second leaves the run owed for the next one (dev-hscs)
+hasc "an owed run's tip is told gone from a fetch error by ls-remote" 'With an `origin`, `git -C <owner> ls-remote'
+hasc "an owed run's absent remote branch reads as gone" 'it exits 0 with no output when the remote has no'
+hasc "an owed run's real fetch error leaves it owed for the next run" 'leaves the state `owed` for the next run'
+hasc "a gone branch runs at the last delivered: tip, never a stale local or remote-tracking ref" 'at a local or remote-tracking `<branch>` left stale by the merge'
+hasc "an owed run's worktree removal runs with the sandbox disabled" 'disabled (the harness doc'"'"'s Worktrees)'
+hasc "a fix settles a failed owed run only while the branch is open" 'PR'"'"'s branch while the branch is open. A `fail` on a gone branch is **final**'
+hasc "a typed implement-task settles a fail by a fix while the branch is open" '`fail` with a later `pass` while the branch is open'
 hasc "a tier reads the unsettled owed runs on a rerun that finds the unit delivered" 'only from the reports, after its delivery and also when it finds the unit already'
 hasc "an epic-level stage's beads-only rule excepts an owed run's worktree" 'owed run the epic orchestrator'"'"'s session carries out (Owed run): its seed'
 hasc "each tier repeats an owed run on an owed: line" 'It repeats each on an `owed:` line of its report block'
@@ -2040,6 +2050,7 @@ if doc 8 "/implement-story" "$skills/implement-story/SKILL.md"; then
 # the story tier passes an owed run up on its report and carries it out when typed (dev-hscs)
 hasc "the story tier reads the owed cases off the reviewed: line" 'A trailing ` owed: <script>:<case>` names cases owed to the top-level session'
 hasc "the story carries out or reports the owed runs after its delivery" '**Owed runs.** After the delivery, and on step 1'"'"'s finished-story path, read the'
+hasc "a story whose branch a merge deleted is still finished, so a rerun reads its owed runs" 'unless the Merge guard reads its `pr:` note as MERGED'
 hasc "a finished story carries out its unsettled owed runs" 'touch nothing, read and carry out its unsettled owed runs (step 8'"'"'s **Owed runs**)'
 hasc "the story report has an owed: line" 'owed:    <task-id> <script>:<case> <branch> <tip SHA> <owed | pass | fail>'
 # an epic bead with a non-story child is malformed, and the refusal points nowhere (INFRA-37)

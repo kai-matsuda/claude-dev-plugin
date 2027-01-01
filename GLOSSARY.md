@@ -298,8 +298,8 @@ A **Fixture case** whose printed brief needs agent levels below its runner, the 
 that follows the brief, which the task gate does not run: the task orchestrator notes it
 `owed <script>:<case>:` on the task and reports it, and the top-level session carries it
 out after the delivery, also on a rerun that finds the unit delivered, noting the result as
-an `assert <script>:<case>:` note that settles it when it passes (the orchestration doc's
-Owed run). A finished story "owed" its epic review (`/dev:implement-spec`) is a different
+an `assert <script>:<case>:` note that settles it when it passes, or when it fails on a
+branch a merge deleted (the orchestration doc's Owed run). A finished story "owed" its epic review (`/dev:implement-spec`) is a different
 sense: that is a review still to run, not a case.
 _Avoid_: deferred run, handed-up case
 
