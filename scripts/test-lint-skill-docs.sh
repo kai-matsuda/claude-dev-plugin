@@ -949,6 +949,7 @@ landing_merge='`git -C <owner> merge <task branch>`'
 section_case "5 16" skills/task-orchestrator/SKILL.md "then merge it with $landing_merge" "/task-orchestrator merging onto the owner checkout"
 ban_alt ban_draft_pr "a draft PR for a standalone task"
 section_case 17 skills/implement-task/SKILL.md "then run \`$ban_draft_pr\`" "/implement-task opening a draft PR"
+section_case 20 skills/implement-backlog/SKILL.md 'then run `bd -C <owner> update <id> --claim`' "/implement-backlog claiming a task"
 section_case 5 skills/sample/SKILL.md 'run it with the sandbox disabled, as `/dev:close-story` step 4 does' "a skill citing another skill's step number"
 section_case 5 skills/sample/SKILL.md 'run it as `/dev:close-story`
 step 4 does' "a citation wrapped across a line break"
@@ -993,7 +994,7 @@ sec=5 expect "a reference doc citing a skill's step number fails section 5 with 
 for case in '1 5 skills/implement-spec/SKILL.md' '2 5 skills/workflow/SKILL.md' '2 5 docs/WORKFLOW.md' \
   '3 skills/spec-to-stories/SKILL.md' '4 skills/spec-to-tasks/SKILL.md' '5 6 10 19 references/orchestration.md' \
   '6 references/harness.md' '6 10 references/issue-tracker.md' '6 skills/setup-repo/SKILL.md' '7 skills/story-to-tasks/SKILL.md' '5 8 skills/implement-story/SKILL.md' \
-  '9 skills/close-story/SKILL.md' '6 skills/triage/SKILL.md' '12 skills/retro/SKILL.md' '16 skills/task-orchestrator/SKILL.md' '17 skills/implement-task/SKILL.md' '18 .claude/rules/cross-skill-cites.md' '0 CLAUDE.md' '0 5 GLOSSARY.md'; do
+  '9 skills/close-story/SKILL.md' '6 skills/triage/SKILL.md' '12 skills/retro/SKILL.md' '16 skills/task-orchestrator/SKILL.md' '17 skills/implement-task/SKILL.md' '20 skills/implement-backlog/SKILL.md' '18 .claude/rules/cross-skill-cites.md' '0 CLAUDE.md' '0 5 GLOSSARY.md'; do
   doc=${case##* }
   fresh
   rm "$scratch/$doc"
@@ -1179,6 +1180,14 @@ fresh
 pin_phrase "commit example: the Bead trailer line"
 line=$pinned_phrase rewrite references/harness.md awk '{ print } $0 == ENVIRON["line"] { print "" }'
 expect "harness doc whose commit example has a blank line among its trailers fails" 1 "no blank line between the commit example's trailers"
+
+# a send to an agent that no longer exists must not be waited on (dev-o703.1)
+fresh
+rewrite references/harness.md sed 's/^the agent is gone, and its story or standalone task is spawned afresh/the agent is waited on/'
+sec=6 expect "a resume line refused for want of the agent that is waited on fails" 1 "a gone agent's story or task is spawned afresh"
+fresh
+rewrite references/harness.md sed 's/^does not show that, so nothing is spawned/shows that too, so one is spawned/'
+sec=6 expect "a send error of any kind that spawns afresh fails" 1 "any other send error spawns nothing"
 
 fresh
 mv "$scratch/references/harness.md" "$scratch/references/harness-gone.md"
@@ -3052,6 +3061,55 @@ for case in '   story:   <story-id> <title>|present: a story line in the report'
   printf '%s\n' "${case%%|*}" >> "$scratch/skills/implement-task/SKILL.md"
   sec=17 expect "implement-task regaining '${case%%|*}' fails" 1 "${case#*|}"
 done
+# the branch update's steps keep their order: each neighbouring pair of step names swapped fails
+# naming that pair (dev-o703.1.4)
+for pair in 'Merge|Check' 'Check|Standards review' 'Standards review|Fix-ups' 'Fix-ups|Fast-forward' \
+  'Fast-forward|Push' 'Push|Forge gate' 'Forge gate|Notes'; do
+  first=${pair%%|*} second=${pair#*|}
+  fresh
+  rewrite skills/implement-task/SKILL.md sed -E "s/^([0-9]+\. \*\*)$first\.\*\*/\1@second@.**/; s/^([0-9]+\. \*\*)$second\.\*\*/\1$first.**/; s/@second@/$second/"
+  sec=17 expect "the branch update with $second before $first fails" 1 "out of order: the branch update's $first comes before its $second"
+done
+# the stray-commit range is picked by a test, and a cut-off merge is cleared before the reset (dev-o703.1.4)
+fresh
+rewrite references/orchestration.md sed 's/ exits 0 or there is no `<base>`/ exits 0/'
+sec=6 expect "a stray-commit range test with no outcome for a repo with no origin fails" 1 "a test picks the stray-commit range of a standalone task's branch"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/`<range>` being the one that check picks/`<range>` being the origin one/'
+sec=17 expect "a delivery that names its own stray-commit range fails" 1 "the delivery's stray-commit range is the one the Delivery section picks"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/lacks does not count as a hit/lacks counts as a hit/'
+sec=17 expect "a Cut-off probe that hits an unfinished update fails" 1 "the Cut-off probe passes over an unfinished update"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/a worktree registered there already is reused/a worktree is added/'
+sec=17 expect "a branch update that never reuses a worktree fails" 1 "the merge reuses a worktree an earlier run left"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/<worktree path> add -A`/<worktree path> @`/; s/<worktree path> stash push \(.*\)`/<worktree path> add -A`/; s/<worktree path> @`/<worktree path> stash push -m "<task-id> cut-off merge"`/'
+sec=17 expect "a cut-off merge stashed before its files are staged fails" 1 "out of order: a cut-off merge's files are staged before the stash"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/<worktree path> merge --quit`/<worktree path> @`/; s/<worktree path> stash push \(.*\)`/<worktree path> merge --quit`/; s/<worktree path> @`/<worktree path> stash push -m "<task-id> cut-off merge"`/'
+sec=17 expect "a cut-off merge forgotten before it is stashed fails" 1 "out of order: a cut-off merge is stashed before it is forgotten"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/goes on a `stash:` line/is left out/'
+sec=17 expect "a report that leaves out a cut-off merge's stash fails" 1 "the report names each stash a cut-off merge left"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/starts at step 1 when the PR is conflicted/starts at step 5 when the PR is conflicted/'
+sec=17 expect "a conflicted update already pushed that starts at the fast-forward fails" 1 "an update already pushed merges again when its PR conflicts"
+fresh
+rewrite skills/implement-task/SKILL.md sed "s/a closed task's branch update writes/a branch update writes/"
+sec=17 expect "a reopened test that has every branch update write delivered: after the close fails" 1 "a reopened task is one closed after its last delivered: note on the last review: note's tip"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/tip, with or without `merge conflict`/tip, with `merge conflict`/'
+sec=17 expect "an open task let into the branch update only by a merge conflict note fails" 1 "an open task whose delivery ended at the forge gate enters the branch update when its PR is conflicted"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/left open by a merge conflict or a red check closes here/left open by a merge conflict closes here/'
+sec=17 expect "a redelivery that closes only a task left open by a conflict fails" 1 "a task its delivery left open closes at the redelivery"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/finds the stash by that message/finds the stash by its index/'
+sec=17 expect "a report that has a person find a stash by its index fails" 1 "a reported stash is found by its message, since a later stash shifts its index"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/<worktree path> is dirty; stash or discard its edits/<worktree path> is dirty/'
+sec=17 expect "a dirty worktree's failed: line with no remedy fails" 1 "a dirty worktree with no merge to clear ends the run on a failed: line"
 # the skill exists, so /dev:task-orchestrator's refusal and the glossary naming it pass the
 # namespace rule; without its dir they fail there
 fresh

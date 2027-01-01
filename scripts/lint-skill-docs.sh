@@ -69,7 +69,8 @@
 #   6. the shared rules: orchestration.md's working-directory preflight, and harness.md's
 #      waiting rule (an Agent call returns at once, the orchestrator ends its turn and the
 #      completion notification resumes it, never a Bash poll loop; pgrep is dead in the
-#      sandbox) with its idle rule (Bash in the foreground only below the epic orchestrator, chezmoi-p4q), the
+#      sandbox) with its idle rule (Bash in the foreground only below the top-level orchestrator,
+#      chezmoi-p4q), the
 #      model (dev-9k5.1.3): the loop sentence, the table's header and each of its three rows, the
 #      two scoping rules (only a green check record skips a run, dev-6qi), the six trust rules as a
 #      closed list, the check command, the check record, the one gate exit, the epic tier's two
@@ -192,7 +193,8 @@
 #      task/<id> with a branch: note), one task orchestrator with the short brief, the landing by
 #      the Land script with --ff-only, the orchestration doc's Delivery with the PR opened ready and never a draft,
 #      delivered: before pr: and the close at delivery, no forge's pushed branch and skipped-checks
-#      line, the merge guard and the gate entry on a rerun, and the report minus the story lines
+#      line, the merge guard and the gate entry on a rerun, the branch update's entry, steps and
+#      their order (dev-o703.1.4), and the report minus the story lines
 #      ending on resume:. Section 6 pins the orchestration doc's one paragraph on it (the table keeps three
 #      rows) and the no-seam-test case skipping a standalone task without ## Test seams.
 #  18. the cross-skill cite rule (dev-q47w): the cross-skill cite rule file states it, and
@@ -211,6 +213,13 @@
 #  19. the forge CLI's config-error strings (dev-42ag): the Forge decision's list in orchestration.md
 #      and the config-error case pattern of bin/forge-wait name the same strings, each way; a string
 #      on one side only fails here, since the wait would loop to its `timeout` on the other.
+#  20. `/implement-backlog`: typed by a person only, its refusals, each skipped: line, the prediction
+#      brief's read-only rule and the fallback with no Agent tool, the plan script, its native edge
+#      records, the wording of a missing url, the duplicate? line and the confirmation step; no bead
+#      write (dev-o703.1.5). After the confirmation: what starts nothing, the signal of a cut-off
+#      agent, the probe of an unlisted one, the resume line that cannot be sent, the
+#      owner worktrees, the spawn and its brief, the report lines and the two named end states
+#      (dev-o703.1.6).
 # Usage: scripts/lint-skill-docs.sh [implement-spec SKILL.md [WORKFLOW.md]]
 # A section whose doc is missing fails naming it ("missing document: <path>") rather than being
 # skipped, so a renamed skill or reference doc cannot turn its checks off (dev-dov); each section
@@ -835,6 +844,8 @@ lacks "implement-spec restating the malformed-epic refusal" "$pin_malformed_epic
 has "add-dir refusal" "$pin_add_dir_remedy"
 # the epic reviewer's brief points at the harness doc's Shell commands section (dev-elkb)
 line_has '^   > Review story' "the epic reviewer brief points at the harness doc's Shell commands section" "Your Bash calls follow $shell_section; read it before you run a command"
+# a send to an agent the harness no longer knows is not waited on (dev-o703.1)
+line_has '^   [*][*]Cut off[.][*][*]' "a story whose orchestrator is gone gets a fresh one" 'a story whose orchestrator is gone gets a fresh one'
 hasc "Human stop" '**Human stop.**'
 hasc "Stall" '**Stall.**'
 hasc "Done" '**Done.**'
@@ -869,6 +880,9 @@ if doc 2 "/workflow" "$skills/workflow/SKILL.md"; then
 hasc "workflow prints the story cut's argument" 'next: `/dev:spec-to-stories <arg>`'
 hasc "workflow prints the task cut's argument" 'next: `/dev:spec-to-tasks <arg>`'
 hasc "workflow prints a standalone task's next line" 'next: /dev:implement-task <task-id>'
+hasc "workflow offers the backlog command only where there is no repos.yaml (dev-o703.1.7)" 'Where the directory has no `repos.yaml` and `bd ready -n 0 --json` lists two or more of'
+hasc "workflow offers the backlog command for ready-for-agent tasks that bd ready lists (dev-o703.1.7)" 'those tasks with the `ready-for-agent` label, end the block with the line'
+hasc "workflow prints the backlog command's line" 'or /dev:implement-backlog to run them together'
 hasc "workflow prints the malformed-epic line" "$pin_child_not_a_story"
 hasc "workflow cites the malformed-epic refusal" "$pin_cite_malformed_epic_refusal"
 fi
@@ -891,7 +905,24 @@ line_has "$anchor_runbook_row_4a" "4a names the task orchestrators" "$pin_task_o
 # story orchestrator lands, and 4b's session lands its one task's (dev-b8d.1 story review 1)
 line_has "$anchor_runbook_row_4a" "4a: the story orchestrator lands each task" 'the story orchestrator lands each reviewed branch'
 line_has '^[|] 4b [|]' "4b: the session lands the task" 'the session lands its reviewed branch'
+line_has '^[|] 4b [|]' "4b: a conflicted open PR is run again (dev-o703.1.4)" 'Run it again when the forge reports the task'"'"'s open PR conflicted: it runs a branch update'
 lacks "a task orchestrator landing its own task in the runbook" 'lands the task itself'
+# the command that runs several standalone tasks at once is listed wherever the implement commands
+# are, and says when to use it rather than /dev:implement-task; the row 4c pins under it read the
+# runbook, docs/WORKFLOW.md (dev-o703.1.7)
+hasc "the one-line overview lists the backlog command, a PR for each that delivers" '/dev:implement-backlog                 the repo'"'"'s standalone tasks at once, a PR for each that delivers (a branch, with no forge)'
+line_has '^[|] 4c [|]' "4c names implement-backlog" '`/dev:implement-backlog [<task-id> …]`'
+line_has '^[|] 4c [|]' "4c: several standalone tasks at once, in place of one implement-task per task" 'For several standalone tasks of one repo at once, in place of typing `/dev:implement-task` once per task'
+line_has '^[|] 4c [|]' "4c: only a confirmation starts anything" 'Only a confirmation starts anything: an edit recomputes the plan and asks again, and a decline ends the run with nothing changed'
+line_has '^[|] 4c [|]' "4c: a conflicted open PR is planned as a branch update only when its id is given" 'a task that is claimed or already delivered is planned only when its id is given: to bring a conflicted open PR up to date, give that task'"'"'s id, as `/dev:implement-backlog <task-id>` (planned as a branch update), or type `/dev:implement-task <task-id>`'
+line_has '^[|] 4c [|]' "4c: a started task that delivers has a PR, with no forge the PR: line names the branch and its tip" 'for each started task that delivers, as 4b (with no forge, the `PR:` line of the report names the branch and its tip instead)'
+line_has '^[|] 4c [|]' "4c: a split task has no PR, a failed one no PR: line, and a red or conflicted PR stays open" 'a split task has none, and a failed task has no `PR:` line in the report, though a PR whose checks went red or that conflicted stays open'
+line_has '^[|] 4b [|]' "4b: the delivered branch is feat/<task-id>" 'lands its reviewed branch on `feat/<task-id>`'
+line_has '^[|] 4c [|]' "4c: the next run is the report's resume: line, printed while a planned task is not delivered" 'then type the `resume:` line of the report, printed while a planned task is not delivered (it names the failed and waiting tasks alike, which a bare rerun does not: it leaves out a failed task that is still claimed)'
+line_has '^[|] 4c [|] opus [|]' "session model 4c: the session plans and spawns" 'The session plans and spawns'
+hasc "implement-task is also invoked by implement-backlog" '`/dev:implement-task` is also invoked by `/dev:implement-backlog`'
+hasc "the small-bug route names the backlog command for several tasks" '`/dev:implement-backlog` runs them from one confirmed plan, each task that delivers'
+hasc "the small-bug route gives a PR of its own to each task that delivers" 'getting a PR of its own (a branch, with no forge);'
 # 4a's task gate reviews medium and high tasks, and a low task whose diff changes prose describing
 # behaviour; a low task whose diff touches no such prose has the checks alone (ADR 0015)
 line_has "$anchor_runbook_row_4a" "4a reviews medium and high tasks and low tasks that change behaviour prose" '(the checks, then, for `medium` and `high`, and for a `low` task whose diff changes a comment, doc, skill text or test header describing behaviour, a review on the next model up'
@@ -1340,6 +1371,7 @@ has "preflight remedy" "$pin_add_dir_remedy"
 hasc "delivery authority rule" "$head_delivery_authority"
 # /dev:implement-task is typed to deliver a PR too (dev-b8d.1.6 review 2)
 para_has "$head_delivery_authority" "/dev:implement-task is typed to deliver a PR" 'and `/dev:implement-task` are typed to deliver a PR'
+para_has "$head_delivery_authority" "a confirmed backlog plan authorises every task's PR" 'authorises the push and the PR of every task that invocation starts'
 # the paragraph and the ## Delivery section are named apart, so a citation names one of them
 lacksf "a paragraph named like the Delivery section" '**Delivery.**'
 lacks "profile-gated push in the orchestration doc" "$pin_profile_gated_push"
@@ -1557,6 +1589,10 @@ sec_has "## Delivery" "Delivery reads a head other than the tip like UNKNOWN" 'a
 sec_has "## Delivery" "Delivery fetches the default branch as the push runs on tea" 'git -C <owner> fetch origin <default branch>` (run as the push is)'
 sec_has "## Delivery" "Delivery verifies the default branch ref before merge-tree" 'git -C <owner> rev-parse --verify origin/<default branch>'
 sec_has "## Delivery" "Delivery's conflict fix is the human's" 'resolve the conflict on the branch, and a rerun pushes it again and reads the merge state again'
+sec_has "## Delivery" "the human's conflict fix is a story's alone (dev-o703.1.4)" 'A story'"'"'s fix is the human'"'"'s (or a task added in add mode): resolve the conflict on the branch'
+sec_has "## Delivery" "a standalone task's conflict goes to the branch update (dev-o703.1.4)" 'A standalone task'"'"'s fix is a branch update (`/dev:implement-task`'"'"'s "Branch update")'
+sec_has "## Delivery" "a test picks the stray-commit range of a standalone task's branch (dev-o703.1.4)" '`git -C <owner> merge-base --is-ancestor <base> <default branch>` exits 0 or there is no `<base>`'
+sec_has "## Delivery" "the stray-commit range leaves out default-branch commits the local one lacks (dev-o703.1.4)" 'Otherwise the range is `origin/<default branch>..<branch>`'
 sec_has "## Delivery" "Delivery's conflict does not spend the wait's timeout" 'the wait is not entered and its `timeout` is not spent'
 sec_has "## Delivery" "Delivery bounds the forge gate" 'at most six calls in all'
 sec_has "## Delivery" "the forge gate is the forge-wait script, called with the pushed tip (dev-bveq)" 'wait with the **forge-wait script**, `forge-wait <owner> <gh|tea> <forge-slug> <n> <tip SHA>`'
@@ -1675,7 +1711,14 @@ para_has "$head_standalone_task" "the paragraph: the PR opened ready" 'a PR open
 para_has "$head_standalone_task" "the paragraph: the close at delivery" 'closes the task at delivery'
 para_has "$head_standalone_task" "the paragraph: the table keeps three rows" 'the table keeps its three rows'
 # a rerun's merge guard applies to an open task only, as implement-task's step 1 says (INFRA-37)
-para_has "$head_standalone_task" "the paragraph: the merge guard on a rerun is for an open task only, a closed task is reported from its notes" 'a rerun applies the merge guard on the `pr:` note only to an open task; a closed task with one is finished and reported from its notes'
+para_has "$head_standalone_task" "the paragraph: a rerun applies the merge guard on the pr: note" 'a rerun applies the merge guard on the `pr:` note only'
+para_has "$head_standalone_task" "the paragraph: the merge guard is for an open task, a closed one is finished" 'to an open task; a closed task with one is finished and reported from its notes'
+# the spawned form, one procedure with the owner as its parameter (dev-o703.1.3)
+para_has "$head_standalone_task" "the paragraph: spawned with a brief naming its owner worktree" 'or spawned with a brief naming its owner worktree'
+para_has "$head_standalone_task" "the paragraph: one procedure with the owner as its parameter" 'with the owner as its parameter'
+para_has "$head_standalone_task" "the paragraph: a merge state the guard cannot decide ends a spawned run for its caller to hand to the person" 'the guard cannot decide ends it `failed:` for its caller to hand to the person'
+para_has "$head_standalone_task" "the paragraph: a spawned run's brief orders the hand-rolled route" 'hand-rolled`, so the implementer'"'"'s worktree lies inside the owner'
+para_has "$head_standalone_task" "the paragraph: a spawned run never removes its owner worktree" 'never removes its owner worktree'
 lackse "a fourth row in the table" '^[|] [*][*](Standalone|Standalone task|Implement-task)[*][*] [|]'
 fi
 if doc 6 "harness rules" "$refs/harness.md"; then
@@ -1684,6 +1727,8 @@ if doc 6 "harness rules" "$refs/harness.md"; then
 # a runner waits on its subagent's report, never on a Bash poll loop; pgrep is dead in the sandbox (chezmoi-flq)
 hasc "waiting rule" "$head_waiting"
 hasc "pgrep unusable in the sandbox" '`pgrep` cannot list processes in the sandbox'
+# a hand-rolled worktree when isolation is unavailable or the brief orders it (dev-o703.1.3)
+hasc "the hand-rolled route is also ordered by a brief" 'only when `isolation` is unavailable or the brief says `worktree route: hand-rolled`'
 # the lock wait's paths come from git rev-parse --git-path, since .git may be a file (dev-cjf)
 lacks "a literal <owner>/.git/ path" "$pin_literal_owner_git_path"
 # an Agent call returns at once in this harness, so an orchestrator ends its turn after spawning
@@ -1696,7 +1741,7 @@ hasc "the completion notification carries the report" "the Agent tool's completi
 hasc "a nested orchestrator ends its turn after spawning" 'ends its turn'
 hasc "run_in_background is a JSON boolean" '`run_in_background` is a JSON boolean'
 hasc "idle rule" "$head_idle_rule"
-hasc "Bash in the foreground only below the epic orchestrator" 'in the foreground only'
+hasc "Bash in the foreground only below the top-level orchestrator" 'in the foreground only'
 # the Bash tool backgrounds a call that outlives its 120 s default, which is the idle state the
 # rule forbids, so lint and test runs pass `timeout: 600000` (dev-7k0, INFRA-30)
 hasc "the 120-second default backgrounds a longer call" "$pin_120_second_default"
@@ -1732,6 +1777,12 @@ lacks "the Idle rule's retired story's-checks clause" "these are the story's che
 # the cut-off rule with its stop sweep, and the commits rule with its clean-tree check
 hasc "cut-off rule" "$head_cut_off_agents"
 para_has "$head_cut_off_agents" "the stop sweep" 'First the **stop sweep**'
+para_has "$head_cut_off_agents" "a top-level orchestrator of either kind resumes" 'only a **top-level orchestrator**, epic or backlog, resumes an agent'
+para_has "$head_cut_off_agents" "the resume line of a standalone task" '`resume: re-read the task from its bead and carry on`'
+# a send to an id the harness no longer knows gets no reply, so a wait on one would never end (dev-o703.1)
+para_has "$head_cut_off_agents" "a resume line refused for want of the agent spawns afresh" 'A send refused because no such agent exists means'
+para_has "$head_cut_off_agents" "a gone agent's story or task is spawned afresh" 'the agent is gone, and its story or standalone task is spawned afresh'
+para_has "$head_cut_off_agents" "any other send error spawns nothing" 'does not show that, so nothing is spawned for the story or task'
 hasc "commits rule" "$head_commits"
 para_has "$head_commits" "the clean-tree check" '`git status --porcelain --untracked-files=no` prints nothing'
 # a message with a trailer paragraph goes through a file the Write tool wrote, since the worktree
@@ -2312,6 +2363,10 @@ hasc "the claim entry" 'the **claim entry**, for a fresh task'
 hasc "the gate entry" 'the **gate entry**, when the branch already carries commits'
 hasc "the entry is selected by the brief" 'selected by the brief and never by you'
 hasc "the gate entry runs no step 2 on a fresh budget" "$pin_with_fresh_budget and no step 2"
+# the route is chosen where step 2 spawns: isolation only for the session's own checkout and a brief that
+# does not order the hand-rolled route, which a spawned /dev:implement-task orders (dev-o703.1.3)
+line_has '^2\. ' "step 2 uses isolation only when the brief does not order the hand-rolled route" 'when `<owner>` is your session'"'"'s repo and your brief does not say `worktree route: hand-rolled`'
+hasc "the brief may carry the worktree route" '`worktree route: hand-rolled`, which orders step 2'"'"'s hand-rolled route'
 # the one report line: reviewed:, needs split: or failed:
 hasc "the reviewed: report line" '`<task-id> reviewed: <task branch> <worktree path> <tip SHA>`'
 hasc "the needs split: report line" '`<task-id> needs split: <proposed cut>`'
@@ -2470,7 +2525,8 @@ line_lacks "$G3" "the gate running the check command itself" 'run the check comm
 line_lacks "$G3" "a second copy of the check-record call in the skill" "$rec_call"
 line_has "$G3" "the gate names the orchestration doc's Check record as the writer's rule" "Only you write a record, never an implementer (the orchestration doc's Check record)"
 line_has "$G3" "the gate reviews with mattpocock-skills:code-review" "$pin_code_review_tool"
-line_has "$G3" "the reviewer brief names the harness-route diff" '`git -C <worktree path> diff <branch>...HEAD`'
+line_has "$G3" "the reviewer brief names the worktree's HEAD diff on either route" 'Name the worktree path and this diff in both briefs, on either route: `git -C <worktree path> diff <branch>...HEAD`, since a gate entry'"'"'s branch can be a `worktree-agent-<id>` one'
+line_lacks "$G3" "a reviewer diff naming a task/<task-slug> branch that a gate entry may not have" 'diff <branch>\.\.\.task/<task-slug>'
 line_lacks "$G3" "the per-round check log" 'checks-<round>-<k>.log'
 line_has "$G3" "a red gate reads the tail the script prints, never the whole output" 'Red: read the tail the script prints'
 line_has "$G3" "a red gate's note form (checks <round>: red <command>)" '`bd -C <owner> note <task-id> "checks <round>: red <command>"`'
@@ -2507,6 +2563,7 @@ fi
 # by the orchestration doc's Delivery section: the PR opened ready, delivered: before pr:, then the close;
 # with no forge the pushed branch and checks: skipped: no forge. A rerun applies the merge guard on the pr: note and
 # re-enters at the gate on a failed run's commits with a fresh budget; the report ends on resume:.
+# Spawned by a caller, the owner is the worktree its brief names (dev-o703.1.3).
 if doc 17 "/implement-task" "$skills/implement-task/SKILL.md"; then
 opening_has "the frontmatter names a standalone task" 'Implement one standalone task bead'
 hasc "report template's failed: line names a merge conflict" 'or merge conflict <PR URL>'
@@ -2538,7 +2595,7 @@ hasc "the brief's gate entry" "$gate_entry"
 # (dev-jv82, dev-skn5.1.4)
 hasc "the landing calls the Land script with --ff-only" 'land it through the orchestration doc'"'"'s **Land script**, `<plugin root>/scripts/land.sh <owner> <branch> <task branch> <tip SHA> --ff-only`, in one foreground Bash call, `<plugin root>` spelled as the path this session resolved'
 # the delivery's stray-commit check runs through the orchestration doc's stray-commit script, cited by name (dev-skn5.1.6)
-hasc "the delivery cites the stray-commit script by name" 'its stray-commit check before any push (run through the orchestration doc'"'"'s **stray-commit script**, `<plugin root>/scripts/stray-commit.sh <owner> <default branch>..<branch>`, in one foreground Bash call, `<plugin root>` spelled as the path this session resolved)'
+hasc "the delivery cites the stray-commit script by name" 'its stray-commit check before any push (run through the orchestration doc'"'"'s **stray-commit script**, `<plugin root>/scripts/stray-commit.sh <owner> <range>`, in one foreground Bash call, `<plugin root>` spelled as the path this session resolved)'
 hasc "a refusal is wrapped in the failed: line shape" 'A `refused: <reason>` ends the run with `failed: <task-id> <reason>`, the refusal'"'"'s reason wrapped in the `failed:` line shape'
 hasc "a diverged refusal names both branches" 'a `diverged` is ended as `failed: <task-id> <branch> diverged from <task branch>`'
 hasc "a moved-past refusal names the reviewed tip" 'a `moved past <tip>` names the reviewed `<tip SHA>`'
@@ -2547,15 +2604,17 @@ hasc "the resume path's refusal is the failed: line" 'a `refused: <reason>` ends
 lacks "the resume path that goes straight to step 5" 'failed at delivery: go straight to step 5'
 # a task is reopened when its last delivered: note names the same tip as its last review: note and its
 # `bd history <task-id> --events` (newest first, every notes update carrying the whole notes so far)
-# lists a closed event above the lowest updated event whose New notes carry that delivered: line (the one
-# whose Old notes lack it), so a later notes update above the old close does not hide it; plain bd history
+# lists a closed or a reopened event above the lowest updated event whose New notes carry that delivered:
+# line (the one whose Old notes lack it), so a later notes update above the old close does not hide it; a
+# branch update writes its delivered: note after the close, so only the reopened event is above it
+# (dev-o703.1.4); plain bd history
 # shows no notes, so it cannot order the two. A closed event's New: line is the close reason, not the
 # notes. It is built again, the unclaim and the Cut-off probe still applying, since a rebuild cut off after
 # the reopen has commits the probe finds. A review: note on the branch tip with no reopen (its last
-# delivered: note naming another tip, none, or that tip with no close after it: a run cut off before the
+# delivered: note naming another tip, none, or that tip with no close or reopen after it: a run cut off before the
 # pr: note or before the close) resumes at delivery (dev-jj4x)
-hasc "a review: note resumes at delivery only for a task not reopened" 'its last `review:` note names `<branch>`'"'"'s tip (`git -C <owner> rev-parse <branch>`), and the task is not reopened (its last `delivered:` note names another tip or none, or names that tip with no close after it: a run cut off between the `delivered:` and `pr:` notes, or between the `pr:` note and the close, as when a reopened task rebuilt to tip B is cut off after `delivered: B` before the close, whose only `closed` event predates `delivered: B`), that means an earlier run landed the reviewed tip and failed at delivery'
-hasc "a reopened task is one closed after its last delivered: note on the last review: note's tip" 'A task is **reopened** when its last `delivered:` note names the same tip as its last `review:` note and `bd -C <owner> history <task-id> --events` (newest first, every notes update carrying the whole notes so far; a `closed` event'"'"'s `New:` line is the close reason, `delivered: <pr url>`, not the notes) lists a `closed` event above (later than) the lowest `updated` event whose New notes carry that `delivered:` line, the one whose Old notes lack it (step 5 closes it at delivery; plain `bd history` shows no notes and cannot order the two): it was delivered in full and wanted again for more work, so the run does not re-deliver the old tip and goes on to the unclaim and the Cut-off probe below, which a reopened task passes like any other'
+hasc "a review: note resumes at delivery only for a task not reopened" 'its last `review:` note names `<branch>`'"'"'s tip (`git -C <owner> rev-parse <branch>`), and the task is not reopened (its last `delivered:` note names another tip or none, or names that tip with no close or reopen after it: a run cut off between the `delivered:` and `pr:` notes, or between the `pr:` note and the close, as when a reopened task rebuilt to tip B is cut off after `delivered: B` before the close, whose `closed` and `reopened` events predate `delivered: B`), that means an earlier run landed the reviewed tip and failed at delivery'
+hasc "a reopened task is one closed after its last delivered: note on the last review: note's tip" 'A task is **reopened** when its last `delivered:` note names the same tip as its last `review:` note and `bd -C <owner> history <task-id> --events` (newest first, every notes update carrying the whole notes so far; a `closed` event'"'"'s `New:` line is the close reason, `delivered: <pr url>`, not the notes) lists a `closed` or a `reopened` event above (later than) the lowest `updated` event whose New notes carry that `delivered:` line, the one whose Old notes lack it (step 5 closes it at delivery, and a closed task'"'"'s branch update writes that line after the close, so only the `reopened` event is above it; plain `bd history` shows no notes and cannot order the two): it was delivered in full and wanted again for more work, so the run does not re-deliver the old tip and goes on to the unclaim and the Cut-off probe below, which a reopened task passes like any other'
 lacks "the ambiguous first-carry wording for the updated event" 'New notes first carry'
 hasc "the merge guard's open PR builds and delivers again" 'OPEN: the Merge guard'"'"'s outcome, and build and deliver again (steps 2 to 5 once more, on it)'
 lacks "a reopened task skipping the Cut-off probe" 'skips the Cut-off probe'
@@ -2592,8 +2651,66 @@ hasc "the gate entry starts a fresh budget" "$pin_with_fresh_budget"
 # the report: the story block minus the story lines, ending on resume:
 hasc "the report's task line" 'task:    <task-id> <title>'
 hasc "the report's resume line" 'resume:  /dev:implement-task <task-id>'
+# the spawned form (dev-o703.1.3): the owner is a worktree the brief names, the same procedure
+# with the owner as its parameter; what a spawned run does with no user to ask and what it
+# hands back to its caller is stated
+hasc "the frontmatter names the spawned form" 'spawned by a caller whose brief names its owner worktree'
+hasc "a spawned owner is a worktree of the repo already on the task branch" 'a worktree of the repo whose beads hold the task, already on `feat/<task-id>`'
+hasc "a spawned brief whose path is no worktree on the task branch is refused" '`<task-id> refused: <owner> is not a worktree on feat/<task-id>`'
+hasc "a spawned run's task orchestrator brief orders the hand-rolled route" 'A spawned run adds `worktree route: hand-rolled` to it'
+hasc "a spawned run's implementer worktree is hand-rolled inside the owner" 'is hand-rolled inside `<owner>`'
+hasc "a worktree an earlier typed or spawned invocation left outside the owner is missed by the probe" 'a worktree left outside `<owner>` by an earlier `/dev:implement-task`, typed in the repo or spawned with another owner worktree, is not found by that probe'
+hasc "a leftover on a worktree-agent branch is rebuilt from a claim entry" 'If it is on a `worktree-agent-<id>` branch, the probe'"'"'s next spawn is a claim entry and the earlier commits go unused'
+hasc "a leftover with the task branch checked out fails the hand-rolled add in the task orchestrator's step 2" 'if `task/<task-id>` is checked out there, the hand-rolled `worktree add` fails in the task orchestrator'"'"'s step 2, which reports `failed:`, and step 4 ends the run after its one retry'
+hasc "the caller clears a leftover by removing the worktree and keeping its branch, which the probe then finds" 'with `git worktree remove`, which keeps its branch, and the probe then finds that branch by its commits'"'"' `Bead:` trailer'
+hasc "a spawned merge guard that cannot decide ends the run" 'ends instead with `failed: <task-id> merge state unknown (<pr: value>): say whether it merged, then re-run`'
+hasc "a spawned run's merge-state-unknown is no case for the same brief" 'A `merge state unknown` line is the exception, answered as step 1 says'
+hasc "a spawned run is already on the task branch, so step 2 only writes the note" 'so neither switch runs and only the `branch:` note is written'
+hasc "the owner worktree is never removed by the run" '`<owner>` itself is never removed here'
+hasc "a resume: naming the task, undelivered, is answered by spawning again with the same brief" 'When `resume:` names `<task-id>` and the task is not delivered, typing it in the repo would stop at step 2'"'"'s switch'
+hasc "a split's resume: names a bead nothing holds, typed or spawned with an owner worktree of its own" 'After a split, `resume:` names the first new bead, which no worktree holds on `feat/<new-id>`: it is typed in the repo, or spawned with a brief naming an owner worktree of its own'
+hasc "a delivered task needs no spawn" 'A delivered task needs no spawn: a rerun reports it from its notes'
+hasc "a spawned merge-state-unknown is answered by the person, not by the same brief" 'Its caller does not spawn again with the same brief, which reaches the same undecided guard'
+hasc "a spawned merge-state-unknown goes to the person through the caller's report" 'it hands the `failed:` line to the person, who types `/dev:implement-task <task-id>` after the caller removes the owner worktree'
 lacks "a story line in the report" '^ *story: '
 lacks "a human: or waiting: line in the report" '^ *(human|waiting): '
+# the branch update (dev-o703.1.4): a rerun on a task whose open PR is conflicted merges the
+# default branch into the task's branch and delivers the same PR again
+hasc "a closed task's open PR is read for a conflict" 'OPEN and conflicted: run the **branch update**'
+hasc "a closed task whose PR is not conflicted is finished" 'A closed task in any other state is finished'
+hasc "an open task whose delivery ended at the forge gate enters the branch update when its PR is conflicted" 'whose last `checks red:` note names `<branch>`'"'"'s tip, with or without `merge conflict`'
+update_heading="## Branch update"
+sec_has "$update_heading" "a reviewed update that was never delivered resumes at the fast-forward" 'starts at step 5 on that tip'
+sec_has "$update_heading" "the reviewed tip is noted before the fast-forward, so a cut-off between them resumes" 'noted before the merge below'
+sec_has "$update_heading" "the merge is of the default branch, never a rebase" 'merges `origin/<default branch>` into it, never a rebase'
+sec_has "$update_heading" "a change outside the conflicted paths is its own commit, or the stray-merge check refuses it" 'goes in a commit of its own after the merge'
+sec_has "$update_heading" "the resolved tree is checked by the Check record script" '`<plugin root>/scripts/check.sh <worktree path> <owner>`'
+sec_has "$update_heading" "the review is standards only" 'one **standards reviewer** and no spec reviewer'
+sec_has "$update_heading" "the review reads what each merge resolved by hand" 'show --remerge-diff <merge>'
+sec_has "$update_heading" "three fix-ups at most" 'Three fix-ups at most, red or blocking alike'
+sec_has "$update_heading" "the stray-commit range is the one the Delivery section picks" "the range the Delivery section's stray-commit check picks"
+hasc "the delivery's stray-commit range is the one the Delivery section picks" "\`<range>\` being the one that check picks for a standalone task's branch"
+hasc "the Cut-off probe passes over an unfinished update, whose commits the Land script reads as stray" 'A branch holding default-branch commits `<branch>` lacks does not count as a hit'
+sec_has "$update_heading" "the merge reuses a worktree an earlier run left" 'a worktree registered there already is reused'
+sec_before "$update_heading" "a cut-off merge's files are staged before the stash, which git refuses over unmerged paths" '`git -C <worktree path> add -A`' '`git -C <worktree path> stash push -m "<task-id> cut-off merge"`'
+sec_before "$update_heading" "a cut-off merge is stashed before it is forgotten, or a cut-off between the two leaves edits no rerun clears" '`git -C <worktree path> stash push -m "<task-id> cut-off merge"`' '`git -C <worktree path> merge --quit`'
+hasc "the report names each stash a cut-off merge left" 'holding `<task-id> cut-off merge` goes on a `stash:` line'
+hasc "a reported stash is found by its message, since a later stash shifts its index" 'finds the stash by that message'
+sec_has "$update_heading" "a dirty worktree with no merge to clear ends the run on a failed: line" '`failed: <task-id> branch update: <worktree path> is dirty; stash or discard its edits`'
+sec_has "$update_heading" "an update already pushed merges again when its PR conflicts" 'starts at step 1 when the PR is conflicted and that tip is already pushed'
+sec_has "$update_heading" "a branch that holds the default branch already skips the merge" 'skip the rest of this step and go to step 2'
+sec_has "$update_heading" "the landing is a fast-forward to the reviewed tip" 'git -C <owner> merge --ff-only <tip SHA>'
+sec_has "$update_heading" "the push is plain, with no force" '`git -C <owner> push -u origin <branch>`, with no force of any kind'
+sec_has "$update_heading" "the forge gate reads the pushed tip" "the Delivery section's forge gate"
+sec_has "$update_heading" "new delivered: and pr: notes" 'a new `delivered:` note, then a new `pr:` note'
+sec_has "$update_heading" "a closed task stays closed" 'A closed task stays closed'
+sec_has "$update_heading" "a task its delivery left open closes at the redelivery" 'left open by a merge conflict or a red check closes here'
+# each step's number and name opens its line, so the order is the order of the lines
+update_prev=
+for update_step in Merge Check "Standards review" Fix-ups Fast-forward Push "Forge gate" Notes; do
+  [ -z "$update_prev" ] || sec_before "$update_heading" "the branch update's $update_prev comes before its $update_step" "**$update_prev.**" "**$update_step.**"
+  update_prev=$update_step
+done
 fi
 
 # ---- 9. /close-story: the task check counts children as the finished-story definition does ----
@@ -3218,6 +3335,92 @@ else
     [ -z "$s" ] || grep -qxF -- "$s" <<<"$doc_strings" \
       || bad "forge-wait's config-error pattern matches '$s', which the Forge decision lacks"
   done <<<"$script_strings"
+fi
+
+# ---- 20. `/implement-backlog`: refusals, skipped: lines, plan, confirmation (dev-o703.1.5) and run ----
+if doc 20 "/implement-backlog" "$skills/implement-backlog/SKILL.md"; then
+hasc "only a person starts the backlog" "$pin_frontmatter_disable_model_invocation"
+hasc "the backlog takes the session mode from the one test" "$pin_cite_one_test"
+hasc "the backlog refuses a workspace session" '`refused: <home> is a workspace; type /dev:implement-backlog in the repo you want`'
+hasc "the backlog cites the \"Has a database\" rule" "$pin_cite_has_a_database_rule"
+hasc "the backlog refuses a repo with no database" '`refused: <owner> has no beads database; run /dev:setup-repo first`'
+hasc "the backlog recommends one main orchestrator" 'Recommend one main orchestrator at a time per repo per machine'
+hasc "the backlog takes no lock" 'No lock is taken'
+hasc "an unknown id is skipped" '`skipped: <id> no such bead in <owner>`'
+hasc "an id that is no task is skipped" '`skipped: <id> is of type <type>, not a task`'
+hasc "a story's task is skipped" '`skipped: <id> belongs to story <story-id>;'
+hasc "a task that is not ready-for-agent is skipped" '`skipped: <id> is not ready-for-agent`'
+hasc "a blocked or deferred task is skipped" '`skipped: <id> is <status>`'
+hasc "a task whose PR has merged is skipped" '`skipped: <id> PR <url> already merged`'
+hasc "a closed task with no open PR is skipped" '`skipped: <id> is closed with no open PR`'
+hasc "a task checked out elsewhere is skipped with the path" '`skipped: <id> is checked out at <path>`'
+hasc "the backlog cites the Merge guard for the PR state" 'Its state comes from the Merge guard of'
+hasc "the backlog reads the Merge guard for its answer alone" 'Cut-off probe, read for its answer alone'
+hasc "each native blocker is an edge record" '`edge <predecessor> <successor>` record, whether the predecessor is planned or not'
+hasc "the prediction agents go out together" 'goes out in a single message, and you end your turn'
+hasc "a session with no Agent tool predicts by itself" 'With no Agent tool in the session, make each prediction yourself'
+hasc "a prediction agent changes nothing" '> beyond that, and change nothing: no file, bead, branch or worktree.'
+hasc "the plan script computes the graph" '<plugin root>/scripts/backlog-plan.sh'
+hasc "the cycle fix names the owner repo" '`bd -C <owner> dep remove <successor> <predecessor>`'
+hasc "the plan shows an overlap edge with its place" '<id> → <id> (<file> <region>)'
+hasc "the plan shows a native edge" '<id> → <id> (native)'
+hasc "the plan words a missing url by its line" '`not delivered` there and `no PR` under `settle:`'
+hasc "the plan shows a suspected duplicate" 'duplicate? <id> ~ <id>: <why>'
+hasc "a suspected duplicate is left to the person" 'Close neither: which'
+hasc "the plan shows a skipped id" 'skipped: <id> <reason>'
+hasc "nothing starts before the confirmation" 'Nothing starts before the person confirms, and the plan is always shown'
+hasc "the backlog asks to confirm, edit or decline" 'Ask the person to confirm the plan, edit it or decline it, and end the turn on the question.'
+hasc "silence does not confirm the plan" 'No answer is not a yes.'
+hasc "an edit can override an overlap edge" '`override <id> <id>`'
+hasc "overriding a duplicate drops its real overlaps too" "all of the pair's overlap edges, so overriding a suspected duplicate also drops"
+hasc "a declined plan changes nothing" '`declined: nothing was changed`. No bead, branch or worktree is changed.'
+# the run after the confirmation (dev-o703.1.6)
+hasc "the backlog orchestrator edits no file" '**No file or bead edits.** The backlog orchestrator edits no file and writes no bead'
+hasc "the plan is never stored" 'plan is computed again by every invocation and never stored.'
+hasc "the confirmed plan authorises the deliveries" "($cite_delivery_authority)"
+hasc "a backlog session with no Agent tool starts nothing" '`failed: no Agent tool`'
+hasc "the backlog settles its resumes by the Cut-off agents rule" "the harness doc's $rule_cut_off"
+hasc "the owner worktree has one path per task" '`<owner>/.worktrees/backlog-<id>`'
+hasc "an existing task branch is checked out as it is" '`git -C <owner> worktree add <owner>/.worktrees/backlog-<id> feat/<id>`'
+hasc "a task branch only on origin is checked out with no tracking" '`git -C <owner> worktree add --no-track -b feat/<id> <path> origin/feat/<id>`'
+hasc "the stray worktree's removal is among the session's own changes" 'removes a worktree an earlier run of the task left elsewhere'
+hasc "the plan says when confirming it starts nothing" 'confirming the plan will start nothing'
+hasc "a cut-off agent is told from a running one" 'A cut-off agent stays listed as running'
+hasc "an unlisted agent with no notification is probed before any spawn" 'missing from the list with no notification: send it that rule'"'"'s resume line before any'
+hasc "an agent the probe reached is replaced only when the user stopped it" 'only a reply that the user stopped it frees the task'
+hasc "a refused resume line follows the harness rule" 'a task whose agent is gone goes through substeps 2 and 3'
+hasc "a task with no agent left is spawned" 'no such call, or its agent has reported: the task is spawned in substep 3'
+hasc "a cut-off counts within one invocation, so typing the command again resumes" 'One cut off a second time in this invocation is'
+hasc "a failed fetch ends the invocation" '`failed: fetch origin: <error>`'
+hasc "an invocation that can start nothing still reports in full" "step 7's whole report"
+hasc "a worktree outside the owner worktree goes before the spawn" 'Remove a worktree an earlier run of the task left outside its owner worktree'
+hasc "every task starts at once" 'one agent per frontier task and per branch update, all in one message, with no cap'
+hasc "a started task is spawned at opus" "$pin_spawn_at_opus"
+hasc "the brief runs /dev:implement-task" '> Call the Skill tool with `dev:implement-task`'
+hasc "the brief names the owner worktree" '`Owner <owner>/.worktrees/backlog-<id>`'
+hasc "a failure stops no other task" 'A failure stops nothing else'
+hasc "a delivered task's worktree is removed only when clean" 'removed when it is clean, and its branch is kept'
+hasc "a failed task's worktree stays" 'After a failure or a cut-off the owner worktree stays'
+hasc "a failed task's worktree is reported" 'goes on a `worktrees:` line'
+hasc "a worktree git refuses to remove is reported" 'a worktree git refused to remove goes on a'
+hasc "the resume ids have an order" 'in the order of the plan'"'"'s `tasks:`'
+hasc "the backlog never waits for a merge" 'It never waits for a merge'
+hasc "the report names a delivered PR" 'PR: <id> <PR url>'
+hasc "the report names a failed task" 'failed: <id> <reason>'
+sec_has '## 7. Report' "the report shows a failure of the whole invocation" 'failed: <no Agent tool | fetch origin: <error>>'
+sec_has '## 7. Report' "the report shape passes on a checks: line" 'checks: <id> <content>'
+sec_has '## 7. Report' "the report shape passes on a stray: line" 'stray: <id> <content>'
+sec_has '## 7. Report' "the report shape passes on a stash: line" 'stash: <id> <content>'
+hasc "the report names a waiting task" 'waiting: <id> after <pred-id> <PR url | not delivered>'
+sec_has '## 7. Report' "the report names the merge to make next" 'merge next: <PR url> unblocks <ids>'
+hasc "the report gives the command that continues" 'resume: /dev:implement-backlog <ids>'
+hasc "the backlog ends as a human stop" '**Human stop**, `ended: human stop`'
+hasc "the backlog ends as a stall" '**Stall**, `ended: stall`'
+hasc "a stall outranks the waiting merges" 'even when other tasks wait on merges'
+sec_has '## 7. Report' "the report shape shows an ending that is neither state" 'ended: <stall | human stop | what the person has to do>'
+hasc "a PR closed unmerged is the person's to settle" 'A predecessor whose PR was closed unmerged is on a `settle:` line'
+lacksf "a bead write in the backlog" 'bd -C <owner> update'
+plumbing_copies
 fi
 
 checks_run

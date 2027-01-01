@@ -42,6 +42,10 @@ that any orchestrator could run with a frontier of one.
   resolution, a red check goes straight to an implementer on a fix-up brief from the story
   row. Rejected because the story row would then run a task-row gate and read a task's
   budget notes, work that belongs to the task row.
+  > Amended 2026-12-31 (dev-o703.1.4, INFRA-52): the rejection holds for a landing. A
+  > standalone task's branch update does send a red resolved tree to a fix-up from the story
+  > row: the task is already built and reviewed, so no task row is running, and the update
+  > counts its own three fix-ups and reads no task budget notes.
 - **A typed skill that is also the spawned one**: one skill a human types and a story
   orchestrator spawns as the task row. Rejected because it puts two modes in one skill: a
   typed skill authorises delivery (ADR 0009) while a spawned row only reports a branch.

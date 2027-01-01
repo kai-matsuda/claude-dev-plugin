@@ -19,7 +19,8 @@ top-level session's boolean `false` is honoured was not tested, and nothing here
 on it. There is no foreground spawn. A child's report reaches its parent only as
 the Agent tool's completion notification, and only while the parent is still waiting on
 work it spawned; so after spawning, the orchestrator ends its turn, the notification
-resumes it with the report, and the epic orchestrator never has to relay a report by `SendMessage`.
+resumes it with the report, and the top-level orchestrator, epic or backlog, never has to
+relay a report by `SendMessage`.
 The subagent hand-back tool, `SubagentHandback`, is an orchestrator's final call: it ends the
 run, and its caller acts on the hand-back at once. So an orchestrator calls it only once every
 child it spawned has reported; while a child is live, the orchestrator ends its turn without a
@@ -37,9 +38,10 @@ a child still running; a `bd show` loop holds a shell for as long as the child r
 tells the orchestrator nothing the report will not (INFRA-28's run 1, 2026-10-20: 21 of 45
 background shells were killed, one printing the same two `in_progress` tasks for an hour).
 
-**Idle rule.** Every subagent below the epic orchestrator runs Bash in the foreground only (`timeout`
-up to 600000 ms) and never starts a background Bash call or a `Monitor` on a bead. The harness notifies a parent of a child's turn ending
-only when nothing is live below the child. A turn that ends with an Agent child mid-turn
+**Idle rule.** Every subagent below the top-level orchestrator, epic or backlog, runs Bash
+in the foreground only (`timeout` up to 600000 ms) and never starts a background Bash call
+or a `Monitor` on a bead. The harness notifies a parent of a child's turn ending only when
+nothing is live below the child. A turn that ends with an Agent child mid-turn
 keeps the parent waiting, which is how a nested orchestrator waits (above); a turn that
 ends with a background Bash call or a `Monitor` still running counts as idle, not live.
 The parent is then resumed with that interim notification as the child's report, the
@@ -97,19 +99,27 @@ Claude-Session: <session-url>
 **Cut-off agents.** An Agent call that returns an API error (`HTTP 429 You've hit your
 session limit`) in place of a report is a **cut-off**: the child and everything below it
 stop where they are, context, worktree and claimed task intact (INFRA-28's run 1,
-2026-10-20). The epic orchestrator's turn is the only one a `SendMessage` reply reaches, so only the
-epic orchestrator resumes an agent, and only a story orchestrator. First the **stop sweep**:
-`ListAgents`, then `TaskStop` on every agent id the epic orchestrator did not itself spawn (the
-orchestrators' task orchestrators, implementers and reviewers; a story orchestrator this session
-spawned, one `/dev:implement-spec` waits on included, is its own and so spared), since a child whose parent's
+2026-10-20). Only the turn of the session itself is one a `SendMessage` reply reaches, so
+only a **top-level orchestrator**, epic or backlog, resumes an agent, and only a story
+orchestrator it spawned (for the backlog orchestrator, an agent running
+`/dev:implement-task`). First the **stop sweep**: `ListAgents`, then `TaskStop` on every
+agent id the top-level orchestrator did not itself spawn (the orchestrators' task
+orchestrators, implementers and reviewers; a story orchestrator this session spawned, one it
+waits on included, is its own and so spared), since a child whose parent's
 turn was cut off is owned by no one else and stays listed as running however quiet it is
 (that run's implementer, "quiet for over 30 minutes"). Then one line to the same agent id,
-`resume: re-read the story and its tasks from the beads and carry on`. The beads and notes
+`resume: re-read the story and its tasks from the beads and carry on`, or for a standalone
+task `resume: re-read the task from its bead and carry on`. The beads and notes
 are the truth: a hand-written state summary (what that run sent) and a respawn both lose
 what the agent still holds. A story orchestrator missing from `ListAgents` with no
 notification is probed with that same line, and one whose reply says the user stopped it
-is the replaced case: its work is cancelled, and the `/dev:implement-spec` the user types
-spawns a fresh orchestrator that re-reads the beads (INFRA-30's run, 2026-10-24).
+is the replaced case: its work is cancelled, and the `/dev:implement-spec` or
+`/dev:implement-backlog` the user types spawns a fresh orchestrator that re-reads the
+beads (INFRA-30's run, 2026-10-24). A send of that line that fails, on a resume or a probe,
+brings no reply, so it is not waited on. A send refused because no such agent exists means
+the agent is gone, and its story or standalone task is spawned afresh. Any other send error
+does not show that, so nothing is spawned for the story or task, and it is reported
+`failed:` with the error as the reason.
 
 Every other agent is replaced, never resumed: to its orchestrator a cut-off child is a
 `failed: cut off by <error>` report, and the next pass gives the work a fresh subagent,
@@ -133,8 +143,12 @@ working directory, so the brief carries no paths and the subagent runs plain com
 no `cd`. The harness removes it again if the subagent changed nothing.
 
 Fall back to a hand-rolled `git worktree add .worktrees/<task-slug> -b task/<task-slug>`
-only when `isolation` is unavailable. On that route the brief gives the subagent its absolute
-worktree path, and the subagent reaches it with `git -C <path>` and absolute file paths.
+only when `isolation` is unavailable or the brief says `worktree route: hand-rolled` (a
+spawned `/dev:implement-task`'s task orchestrator, whose owner is a worktree: an isolation
+worktree lies outside the owner, where the orchestration doc's Cut-off probe does not
+look). On that route the brief gives the subagent its absolute worktree path, and the
+subagent reaches it with `git -C <path>` and absolute file paths. A branch update
+(`/dev:implement-task`'s "Branch update") takes this route too, typed or spawned.
 Removing a worktree keeps its `task/<task-slug>` branch, so on a later run `-b` fails
 with "branch already exists": run `git worktree prune` with the sandbox disabled (the
 sandbox denies deletes under the git common directory's `worktrees/`), then re-add it

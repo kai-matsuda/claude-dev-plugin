@@ -37,6 +37,10 @@ Print the `<KEY>-<n>` parenthesis only when the bead has an external ref, as for
 the `next:` form as-is; `/dev:implement-task <task-id>` takes the bead id, not `<KEY>-<n>`. Print
 these lines after the epic lines, under a `standalone tasks:` heading, and only when at least one
 is open.
+Where the directory has no `repos.yaml` and `bd ready -n 0 --json` lists two or more of
+those tasks with the `ready-for-agent` label, end the block with the line
+`or /dev:implement-backlog to run them together`: bare, the command takes only such tasks,
+and at a workspace root it refuses.
 
 ## Malformed epic
 

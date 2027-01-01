@@ -2,6 +2,13 @@
 status: accepted
 ---
 
+> Amended 2026-12-31 by ADR 0019
+> (`docs/adr/0019-the-backlog-runs-as-a-stateless-scheduler-over-standalone-tasks.md`): the
+> decision covers two more commands. Typing `/dev:implement-task` is the authority for its
+> task's push and PR. Typing `/dev:implement-backlog` and confirming its plan is the
+> authority for the push and PR of every task that invocation starts; the typing alone is
+> not, since the plan names which tasks run.
+
 # The typed implement command is the authority to push and open the PR
 
 `/dev:implement-story`'s deliver step pushed the integration branch "when the active profile

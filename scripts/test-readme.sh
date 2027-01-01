@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests for README.md: the sections a coworker needs (what the plugin is, the five
 # prerequisites, both install forms, /dev:setup and /dev:setup-repo, the developing
-# section), the settings blocks marked as examples, and every JSON block parsing.
+# section), the standalone-tasks section naming both implement commands, the settings blocks
+# marked as examples, and every JSON block parsing.
 # Driven from outside: grep and awk on the README, jq on its settings block.
 # Usage: scripts/test-readme.sh
 set -uo pipefail
@@ -61,5 +62,10 @@ dev=$(section "$readme" Developing)
 fx_check "developing: the plugin-directory flag" grep -q -- '--plugin-dir' <<<"$dev"
 fx_check "developing: make check" grep -q 'make check' <<<"$dev"
 fx_check "developing: bump plugin.json version on merge to main" bash -c 'grep -q "plugin.json" <<<"$1" && grep -q "version" <<<"$1" && grep -q "main" <<<"$1"' _ "$dev"
+
+impl=$(section "$readme" "Implementing standalone tasks")
+fx_check "standalone tasks: /dev:implement-task for one task (dev-o703.1.7)" grep -q '`/dev:implement-task <task-id>` implements one standalone task' <<<"$impl"
+fx_check "standalone tasks: /dev:implement-backlog for several at once, typed in the repo (dev-o703.1.7)" bash -c 'tr "\n" " " <<<"$1" | grep -q "implement-backlog. is for several at once: typed in the repo"' _ "$impl"
+fx_check "standalone tasks: each task that delivers gets a PR of its own, or a branch with no forge (dev-o703.1.7)" bash -c 'tr "\n" " " <<<"$1" | grep -q "each task that delivers gets a PR of its own, or a branch with no forge"' _ "$impl"
 
 fx_report_fails

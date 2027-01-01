@@ -63,8 +63,10 @@ _Avoid_: feature branch (a feature across repos has one per story), story branch
 
 **Task branch**:
 The branch one task is built on, in its own worktree, cut from the integration branch's
-tip. The task orchestrator's agents are the only ones that write to it; it reports the
-tip its review called clean, and the story tier lands that tip.
+tip. The task orchestrator's agents write to it while the task is built; the orchestrator
+reports the tip its review called clean, and the story tier lands that tip. The implementers
+the story tier spawns write to it too: one resolving a landing's conflict, and a branch
+update's.
 _Avoid_: implementer branch
 
 **Test seam**:
@@ -160,6 +162,13 @@ from the repo manifest before the story quiz and never re-routes it; every later
 reads it back as the database the story was found in.
 _Avoid_: target repo, task repo
 
+**Owner worktree**:
+A linked worktree of the owner repo on `feat/<task-id>`, which the caller of a spawned
+`/dev:implement-task` makes and names in its brief as `Owner <path>`. After a delivery or a
+split the caller removes it when it is clean. After a failure or a cut-off it stays for a
+later spawn to reuse, unless only the typed form can go on. The spawned run takes it as its
+owner in place of the session's repo and never removes it.
+
 **Text blocker**:
 A line under a story's `## Blocked by` naming the bead that story waits on: a human gate
 task, or another story, in any repo's database, the story's own included. The feature's
@@ -220,12 +229,22 @@ state: the tip condition makes it a story with a PR whose last `delivered:` note
 **Reopened**:
 A standalone task that was delivered in full and then wanted again for more work: its last
 `delivered:` note names the same tip as its last `review:` note, and `bd -C <owner> history
-<task-id> --events` (newest first, so "above" reads as "later than") lists a `closed` event above the lowest `updated` event whose New notes
-carry that `delivered:` line. `/dev:implement-task` builds it again through a task
-orchestrator (the Cut-off probe picks the entry) instead of delivering the old tip; a task
-cut off before its close is not reopened and, when its last `review:` note names the branch
-tip, goes straight to delivery.
+<task-id> --events` (newest first, so "above" reads as "later than") lists a `closed` or a
+`reopened` event above the lowest `updated` event whose New notes
+carry that `delivered:` line (on bd 1.3.1, `bd reopen` and a `bd update --status open` on a
+closed task both write a `reopened` event). `/dev:implement-task` builds it again through a
+task orchestrator (the Cut-off probe picks the entry) instead of delivering the old tip; a
+task cut off before its close is not reopened and, when its last `review:` note names the
+branch tip, goes straight to delivery.
 _Avoid_: redelivered task, resumed task
+
+**Branch update**:
+Bringing a delivered standalone task's PR up to date with the default branch after the
+forge reports it conflicted: the default branch is merged into the task's branch, the
+resolution is checked and reviewed for standards, and the same PR is delivered again. It
+adds no work, so the task stays closed; one whose delivery ended on the conflict, or on a
+red check before it, is still open, and closes when the update delivers it.
+_Avoid_: PR refresh, PR rebase
 
 **Merge guard**:
 The one forge query `/dev:implement-story` runs before committing to a delivered story (a
@@ -350,10 +369,11 @@ _Avoid_: zero findings, nit-free, pass/fail
 The session that runs `/dev:implement-spec`, the epic tier's orchestrator: it spawns one story
 orchestrator per startable story, runs the epic review once every story has delivered,
 holding each PR a draft until its verdict is clean, and reads the end state; nothing below
-it touches a task. It is the only agent whose turn a `SendMessage` reply reaches, so it
+it touches a task. It is a **top-level orchestrator**, as the backlog orchestrator is: the
+session itself, the only agent of its run whose turn a `SendMessage` reply reaches, so it
 alone resumes a cut-off story orchestrator, and its `TaskStop` reaches every agent of the
 run.
-_Avoid_: feature orchestrator, top-level orchestrator, main session, driver
+_Avoid_: feature orchestrator, main session, driver
 
 **Story orchestrator**:
 The story tier's orchestrator: it works one story's frontier in its owner repo, one task
@@ -363,9 +383,10 @@ most three resolutions per landing, a red on a resolved tree to a fresh task
 orchestrator), runs the story gate on the integration branch and delivers it as a
 draft PR. Landings are serial, one per report, so no lock is needed. Spawned per story by
 the epic orchestrator, or the session itself when `/dev:implement-story` is typed in the
-story's repo. The session running `/dev:implement-task` on a standalone task is one too,
-with a frontier of that one task, no story bead and no story gate: the task's branch is
-what it delivers, as a PR opened ready.
+story's repo. The session running `/dev:implement-task` on a standalone task, or the
+subagent running it when spawned with a brief naming its owner worktree, is one too, with a
+frontier of that one task, no story bead and no story gate: the task's branch is what it
+delivers, as a PR opened ready.
 _Avoid_: sub-orchestrator, repo agent, merger, chore orchestrator
 
 **Task orchestrator**:
@@ -392,6 +413,20 @@ It claims the task and goes straight to the task gate on the
 branch, worktree path and tip its brief names, with a fresh budget and no implementer
 build; after a red on a resolved tree, the brief also carries that red record's log.
 _Avoid_: re-entry, resume entry
+
+**Backlog orchestrator**:
+The session that runs `/dev:implement-backlog`: it computes the backlog's task graph, shows
+the plan for the person to confirm, and starts one `/dev:implement-task` per task of the
+backlog frontier, resumes included, and per branch update. It schedules and does
+not gate: it has no tier, no unit bead, no review and no state of its own, so a cut-off one
+is replaced by typing the command again, which reads each task's state from its bead.
+_Avoid_: batch orchestrator, scheduler, dispatcher
+
+**Prediction agent**:
+A subagent the backlog orchestrator spawns to predict one candidate's write set. It returns
+the write set lines and one line of confidence, and its brief has it change nothing. A
+candidate with an open PR gets none: its PR's diff is read instead.
+_Avoid_: predictor, prediction subagent
 
 **Implementer**:
 The one agent kind that edits files: it builds a task, fixes a failed check or a review
@@ -458,23 +493,28 @@ _Avoid_: forge-check wait, CI wait, check poll
 
 **Cut-off**:
 An Agent call that returns an API error (a session or rate limit) in place of its report.
-The child and everything below it stop where they are, state intact: a story orchestrator
-is resumed by the epic orchestrator, every other agent is replaced by a fresh one in the same
-worktree, and a cut-off task rejoins the frontier with its failure count unchanged. A
-task orchestrator's `failed` line is its own verdict on its task, not a cut-off, and neither is a
-story orchestrator the user stopped: that one is replaced on the next typed command.
+The child and everything below it stop where they are, state intact: a story orchestrator,
+or an agent running `/dev:implement-task` that the backlog orchestrator spawned, is resumed
+by the epic or backlog orchestrator that spawned it, unless it no longer exists. Every other
+agent is replaced by a fresh one in the same worktree, and a cut-off task rejoins the
+frontier with its failure count unchanged. A task orchestrator's `failed` line is its own
+verdict on its task, not a cut-off, and neither is a story orchestrator, or such an agent,
+that the user stopped: that one is replaced on the next typed command.
 _Avoid_: crash, timeout
 
 **Stop sweep**:
-What the epic orchestrator does before resuming a cut-off story orchestrator: `ListAgents`, then
-`TaskStop` on every agent it did not itself spawn (so a story orchestrator it spawned, one it waits on included, is spared), since a child whose parent's turn was
-cut off is owned by no one else and stays listed as running however quiet it is.
+What a top-level orchestrator, epic or backlog, does before resuming a cut-off story
+orchestrator or, for the backlog orchestrator, a cut-off agent running
+`/dev:implement-task`: `ListAgents`, then `TaskStop` on every agent it did not itself spawn
+(so one it spawned, one it waits on included, is spared), since a child whose parent's turn
+was cut off is owned by no one else and stays listed as running however quiet it is.
 _Avoid_: cleanup, kill, orphan reaping
 
 **Idle rule**:
-Every subagent below the epic orchestrator runs Bash in the foreground only, never a background call
-or a `Monitor`: a turn that ends with one still running counts as idle, so the parent is
-resumed with an interim report and marked finished, and the real report escapes to the
+Every subagent below the epic or backlog orchestrator runs Bash in the foreground only,
+never a background call or a `Monitor`: a turn that ends with one still running counts as
+idle, so the parent is resumed with an interim report and marked finished, and the real
+report escapes to the
 top-level session; a lint or test run passes `timeout: 600000`, since one left at the
 120-second default is backgrounded. A turn that ends with an Agent child mid-turn is not
 idle; that is how a nested orchestrator waits (ADR 0012).
@@ -515,21 +555,58 @@ per level of the stories' DAG, in topological order, so each cutter gets the bre
 every story its own waits on. A cycle is refused before the first wave. The word is the
 task cut's: a batch of task orchestrators is not a wave.
 
+**Task graph**:
+Tasks and the edges that order them, acyclic. A story's task graph is its tasks and their
+native blocking edges, stored in beads. The backlog's task graph is a repo's standalone
+tasks, ordered by their native edges and by overlap edges; it is recomputed on every
+invocation and never stored.
+_Avoid_: work plan, dependency graph, schedule
+
+**Write set**:
+The places in a repo a task is predicted to change or add to, region by region (a symbol, a
+Markdown section or step, a glossary entry, or the point after one), or the places an open
+PR's diff actually touches. A task whose places cannot be predicted has the whole file, or
+the whole repo, as its write set.
+_Avoid_: footprint, touch set
+
+**Overlap edge**:
+An edge of the backlog's task graph between two tasks whose write sets overlap: the same
+region changed by both, the same point added to by both, or an addition next to a region
+the other changes. The higher-priority task goes first. It is a prediction, not a merge
+conflict.
+_Avoid_: conflict edge
+
+**Suspected duplicate**:
+One of two tasks in the backlog's plan that seem to ask for the same change. The plan flags
+the pair and keeps both on one chain, by an overlap edge, unless both have an open PR or the
+person overrides the edge; which one stands is the person's decision.
+_Avoid_: possible duplicate, likely duplicate
+
+**Resume**:
+A candidate of the backlog's plan whose bead is already `in_progress`, so starting it
+carries on a task claimed earlier. Only the noun has this sense: the verb is also used of a
+cut-off story orchestrator (Cut-off) and of a feature after a human stop (Human stop).
+
 **Frontier**:
-Per story: the tasks of one story that `bd ready --parent <story-id>` lists and that
-carry `ready-for-agent` (`bd ready` lists a `ready-for-human` or `needs-triage` child
-all the same), and none at all while the story has an open text blocker
-(`references/orchestration.md`, "Frontier"). A task whose orchestrator ended
-without closing it is unclaimed by the story orchestrator before its next frontier read,
-since a claim outlives its orchestrator and hides the task from `bd ready`; a task that failed
-twice in a run is off that run's frontier though `bd ready` lists it. (The grilling skill uses the
-same word for askable questions; in this repo it means tasks.)
+The tasks of a task graph that are workable now, every predecessor done. How an
+orchestrator marks a task done is its own rule, not part of this word. A story's frontier:
+the tasks of one story that `bd ready --parent <story-id>` lists and that carry
+`ready-for-agent` (`bd ready` lists a `ready-for-human` or `needs-triage` child all the
+same), and none at all while the story has an open text blocker
+(`references/orchestration.md`, "Frontier"). The **backlog frontier**: the tasks of the
+backlog's task graph whose every predecessor's PR has merged, less any whose own PR was
+closed unmerged. A task whose orchestrator ended without closing it is unclaimed by the
+story orchestrator before its next frontier read, since a claim outlives its orchestrator
+and hides the task from `bd ready`; a task that failed twice in a run is off that run's
+frontier though `bd ready` lists it. (The grilling skill uses the same word for askable
+questions; in this repo it means tasks.)
 _Avoid_: ready list, todo, backlog
 
 **Invocation**:
-One typed `/dev:implement-spec`, `/dev:implement-story` or `/dev:implement-task`, from the
-command to its end state. It includes everything the command does before it reports: its
-re-polls of pending checks, and its continuation from the person's next message after a
+One typed `/dev:implement-spec`, `/dev:implement-story`, `/dev:implement-task` or
+`/dev:implement-backlog`, from the command to its end state. It includes everything the
+command does before it reports: its re-polls of pending checks, and its continuation from
+the person's next message after a
 session limit cut it off. Every fix-up budget is bounded per invocation: three fix-ups per
 unit, and only a person typing the command again grants more. A later invocation reads
 what earlier ones left in the beads as history, never as spent budget, so a story whose
@@ -547,7 +624,9 @@ The end of an invocation of `/dev:implement-spec` or `/dev:implement-story` whos
 nothing in flight, while the feature waits on a person's action: a `ready-for-human`
 task is open, or a story waits on another story's closure (merge its PR, then
 `/dev:close-story`). The invocation reports the action and what waits behind it; rerunning the
-command after the person takes it resumes the feature.
+command after the person takes it resumes the feature. An invocation of
+`/dev:implement-backlog` ends in one when nothing is in flight and every task left in its
+plan waits only on open PRs for the person to merge.
 _Avoid_: pause, handoff, blocked run
 
 **Stall**:
@@ -556,7 +635,10 @@ nothing in flight and no `ready-for-human` task open, while some task the story 
 waits for is open (Finished story above), a tier gate has failed a fourth time,
 red or review, after its three fix-ups, or the push was refused. The invocation reports each
 stuck task with its open blocker, a red check as `failed: <check> <command>`, a review
-as `failed: review mattpocock-skills:code-review`, or the refused push with its command.
+as `failed: review mattpocock-skills:code-review`, or the refused push with its command. An
+invocation of `/dev:implement-backlog` ends in one when nothing is in flight and a task it
+started failed, or one it was to start could not be started, even when other tasks wait only
+on a merge.
 _Avoid_: deadlock, hang
 
 **Repo manifest**:

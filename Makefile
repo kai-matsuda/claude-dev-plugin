@@ -25,13 +25,15 @@ check_steps = scripts/lint-skill-docs.sh skills/glossary-lint/glossary-lint.sh \
   scripts/test-setup-repo-skill.sh scripts/test-readme.sh scripts/test-ci-workflow.sh \
   scripts/test-check-target.sh scripts/test-check-script.sh \
   scripts/test-stray-commit-script.sh scripts/test-land-script.sh \
-  scripts/test-forge-wait-script.sh scripts/test-commit-trailers-script.sh
+  scripts/test-forge-wait-script.sh scripts/test-commit-trailers-script.sh \
+  scripts/test-backlog-plan-script.sh
 # the fixture tests, each on its own scratch paths, run side by side; a build's bd calls are CPU,
 # not waiting, so these steps take cores from every other one (a rebuild skips bd init for that:
 # FIXTURE_BD_SEED in fixture-workspace.sh)
 fixture_steps = scripts/test-fixture-stage-boundary.sh scripts/test-fixture-stories.sh \
   scripts/test-fixture-dag.sh scripts/test-fixture-retro.sh scripts/test-fixture-story-cut.sh \
-  scripts/test-fixture-story-cutter.sh scripts/test-fixture-triage.sh
+  scripts/test-fixture-story-cutter.sh scripts/test-fixture-triage.sh \
+  scripts/test-fixture-backlog.sh
 
 # every step of the check and the fixtures runs in one side-by-side run, so no step waits on another
 # and the longest one starts at once (ordering only: they still share the runner's cores); red

@@ -92,3 +92,10 @@ docs/adr/0015-every-owner-repo-has-a-check-target.md forge-check wait  # the for
 docs/adr/0016-the-story-row-lands-its-tasks.md story row  # the story tier in the words of its day
 docs/adr/0016-the-story-row-lands-its-tasks.md task row  # the task tier in the words of its day
 docs/adr/0017-row-plumbing-ships-as-scripts.md forge-check wait  # the forge gate in the words of its day
+docs/adr/0019-the-backlog-runs-as-a-stateless-scheduler-over-standalone-tasks.md backlog  # part of the terms backlog orchestrator and backlog frontier
+docs/adr/0019-the-backlog-runs-as-a-stateless-scheduler-over-standalone-tasks.md scheduler  # says what kind of thing the backlog orchestrator is
+docs/adr/0019-the-backlog-runs-as-a-stateless-scheduler-over-standalone-tasks.md schedule  # the verb, not the task graph
+docs/adr/0019-the-backlog-runs-as-a-stateless-scheduler-over-standalone-tasks.md task row  # ADR 0014's word for the task tier
+skills/implement-backlog/SKILL.md backlog  # the skill's name, and part of the terms backlog orchestrator and backlog frontier
+references/harness.md backlog  # part of the term backlog orchestrator, also shortened in "epic or backlog"
+references/orchestration.md backlog  # part of the term backlog orchestrator, also shortened in "epic or backlog"
