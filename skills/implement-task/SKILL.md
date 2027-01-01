@@ -70,7 +70,7 @@ The session running this skill, or the subagent running it when spawned, is a **
    left wins; with none the next spawn is a claim entry, whose implementer resets the
    worktree it reuses onto `<branch>`. Git refuses that reset in the middle of a merge, so
    when `<owner>/.worktrees/<task-slug>` is registered, first clear a cut-off merge there
-   (Branch update's step 1 has the commands).
+   (Branch update's step 1 has the test, the commands and the line a failed one ends on).
 
    Spawn one **task orchestrator** with `subagent_type: "general-purpose"` (the orchestration doc's Subagent type) at `model: opus`, then end your turn: its report line arrives as the Agent tool's completion notification and resumes you (the harness doc's Waiting; you never poll). Its brief, filled in:
 
@@ -81,13 +81,16 @@ The session running this skill, or the subagent running it when spawned, is a **
    - `<task-id> needs split: <cut>`: create each proposed bead as a standalone task, `bd -C <owner> create --type task --labels complexity:<complexity>,ready-for-agent --deps blocked-by:<new-id>,... "<title>" --body-file -` with the cut's edges and complexity (else the original's), move every bead the original blocked onto the new ones (`bd -C <owner> dep add <dependent> <new-id>`), close the original with `bd -C <owner> close <task-id> --reason "split into <ids>"`, and go to step 6 with a `split:` line per new bead.
    - `<task-id> failed: <reason>`: `bd -C <owner> unclaim <task-id>` (a refusal as in step 3). A first failure gets one fresh task orchestrator, step 3's probe deciding its entry and `retry: <reason>` in its brief. A second ends the run: `bd -C <owner> note <task-id> "failed twice: <reason>; resume: /dev:implement-task <task-id>"` and a `failed:` line in step 6. An API error in place of a report line is a cut-off, not a failure: spawn its replacement as step 3 says, the failure count unchanged.
 
-5. **Deliver**, as the orchestration doc's Delivery section says, with the standalone task as its unit (`<unit-id>` is `<task-id>`, `<branch>` the task's branch, `<check record>` the record of its tip's tree): its stray-commit check before any push (run through the orchestration doc's **stray-commit script**, `<plugin root>/scripts/stray-commit.sh <owner> <default branch>..<branch>`, in one foreground Bash call, `<plugin root>` spelled as the path this session resolved), its range the one that check picks for a standalone task's branch, the push, the PR body, the forge gate, then the `delivered:` and `pr:` notes in that order. Its `<tree>` is the reviewed tip's, which the task orchestrator's last check recorded green. Run the orchestration doc's Check record script, `<plugin root>/scripts/check.sh <owner> <owner>`, with `<owner>` as its `<worktree path>`, in one foreground Bash call with `timeout: 600000`, `<plugin root>` spelled as the path this session resolved. The script reads the tip's tree record itself: on a green record it runs nothing, and a red or missing record is checked; a red ends the run with `failed: check make check`. Each `failed:` line the Delivery section ends on goes to step 6 with no `PR:` line, and the task stays open.
+5. **Deliver**, as the orchestration doc's Delivery section says, with the standalone task as its unit (`<unit-id>` is `<task-id>`, `<branch>` the task's branch, `<check record>` the record of its tip's tree): its stray-commit check before any push (run through the orchestration doc's **stray-commit script**, `<plugin root>/scripts/stray-commit.sh <owner> <range>`, in one foreground Bash call, `<plugin root>` spelled as the path this session resolved), `<range>` being the one that check picks for a standalone task's branch, the push, the PR body, the forge gate, then the `delivered:` and `pr:` notes in that order. Its `<tree>` is the reviewed tip's, which the task orchestrator's last check recorded green. Run the orchestration doc's Check record script, `<plugin root>/scripts/check.sh <owner> <owner>`, with `<owner>` as its `<worktree path>`, in one foreground Bash call with `timeout: 600000`, `<plugin root>` spelled as the path this session resolved. The script reads the tip's tree record itself: on a green record it runs nothing, and a red or missing record is checked; a red ends the run with `failed: check make check`. Each `failed:` line the Delivery section ends on goes to step 6 with no `PR:` line, and the task stays open.
 
    With a forge, the PR is opened **ready**, not draft, after the push and before the PR body: no epic review sits above a standalone task, so the human's review starts at once. Reuse the open PR an earlier run opened for `<branch>` (`gh pr list --repo <forge-slug> --head <branch> --json url -q '.[0].url'`, or `tea pr list --repo <owner> --state open --fields head,url --output json` filtered on `head`); otherwise `gh pr create --repo <forge-slug> --head <branch> --base <default branch> --title "<task title>" --body-file -`, or `tea pr create --repo <owner> --head <branch> --base <default branch> --title "<task title>" --description "<body>"`. The body names the task and the Jira key when there is one; the Delivery section's PR body step then writes it whole. With no forge there is no PR: the Delivery section's no-forge path applies, the pushed branch is the deliverable (the local branch with no `origin`), and the report carries `checks: skipped: no forge`.
 
    **Close at delivery.** After the `pr:` note, `bd -C <owner> close <task-id> --reason "delivered: <pr: value>"`: no close skill runs after a standalone task's merge, and nothing waits on a person to close the bead.
 
 6. **Clean up and report.** Remove the landed task's worktree when it is merged into `<branch>` (`git -C <owner> merge-base --is-ancestor <task branch> <branch>` exits 0): `git -C <owner> worktree remove <worktree path>`, then `git -C <owner> worktree prune`, both with the sandbox disabled (the sandbox denies deletes under the git common directory's `worktrees/`). Leave every other worktree in place, an unmerged failed attempt's above all (the next run's gate entry), and name it on the `worktrees:` line. `<owner>` itself is never removed here: a spawned run's caller removes its owner worktree. The check records under `<owner>/.tmp/checks/` stay, after a delivery and after a `failed:` line alike. Name every path on a `??` line of `git -C <owner> status --porcelain --untracked-files=all` on a `stray:` line, and delete none.
+   Each line of `git -C <owner> stash list`
+   holding `<task-id> cut-off merge` goes on a `stash:` line: the edits a run found in a
+   cut-off merge, which it leaves for a person to apply or drop.
 
    Final report, one block:
 
@@ -104,10 +107,11 @@ The session running this skill, or the subagent running it when spawned, is a **
    split:   <new-id> <title>                          (one per bead of a needs-split cut)
    worktrees: <absolute path> <unmerged <worktree branch> | <error>>
    stray:   <path>
+   stash:   <stash list line>
    resume:  /dev:implement-task <task-id>
    ```
 
-   A run that did not deliver has no `PR:` line. The `failed:`, `checks:`, `split:`, `worktrees:` and `stray:` lines appear only with content; the `resume:` line always appears, naming the first new bead after a split. A spawned run ends with the same block, read by its caller. When `resume:` names `<task-id>` and the task is not delivered, typing it in the repo would stop at step 2's switch while the owner worktree holds `<branch>` (git refuses to switch to a branch another worktree has checked out), so the caller spawns again with the same brief. After a split, `resume:` names the first new bead, which no worktree holds on `feat/<new-id>`: it is typed in the repo, or spawned with a brief naming an owner worktree of its own. A delivered task needs no spawn: a rerun reports it from its notes, unless its open PR is conflicted or a branch update is left undelivered (next paragraph). A `merge state unknown` line is the exception, answered as step 1 says.
+   A run that did not deliver has no `PR:` line. The `failed:`, `checks:`, `split:`, `worktrees:`, `stray:` and `stash:` lines appear only with content; the `resume:` line always appears, naming the first new bead after a split. A spawned run ends with the same block, read by its caller. When `resume:` names `<task-id>` and the task is not delivered, typing it in the repo would stop at step 2's switch while the owner worktree holds `<branch>` (git refuses to switch to a branch another worktree has checked out), so the caller spawns again with the same brief. After a split, `resume:` names the first new bead, which no worktree holds on `feat/<new-id>`: it is typed in the repo, or spawned with a brief naming an owner worktree of its own. A delivered task needs no spawn: a rerun reports it from its notes, unless its open PR is conflicted or a branch update is left undelivered (next paragraph). A `merge state unknown` line is the exception, answered as step 1 says.
 
    A delivered task whose open PR has since conflicted, or whose branch update is left
    undelivered, gets the update from either form: typed in the repo when no other worktree
@@ -129,9 +133,13 @@ conflicted. The step numbers below are this section's unless they say "of Steps"
 that the last `delivered:` note does not, that tip contains `<branch>`'s
 (`git -C <owner> merge-base --is-ancestor <branch> <that tip>` exits 0), and the last
 `checks red:` note is not `<that tip> merge conflict`. Such an update
-starts at step 5 on that tip, `<task branch>` and `<worktree path>` being those of the entry
-of `git -C <owner> worktree list --porcelain` inside `<owner>` whose `HEAD` is that tip, if
-one is left. Every other one starts at step 1.
+starts at step 1 when the PR is conflicted and that tip is already pushed, since pushing it
+again cannot clear the conflict: `git -C <owner> ls-remote origin refs/heads/<branch>`, run
+as the Delivery section's push is, prints that tip. A read that fails ends the run with
+`failed: <task-id> branch update: <error>`. Otherwise it starts at step 5 on that tip,
+`<task branch>` and `<worktree path>` being those of the entry of
+`git -C <owner> worktree list --porcelain` inside `<owner>` whose `HEAD` is that tip, if one
+is left. Every other update starts at step 1.
 
 1. **Merge.** Run `git -C <owner> fetch origin <default branch>`, as the Forge decision
    says. Then look for an earlier update's commits with the orchestration doc's Cut-off
@@ -155,15 +163,23 @@ one is left. Every other one starts at step 1.
    An earlier run may have been cut off in the middle of its merge, where git refuses a
    reset and a new merge alike. So on a hit's worktree and on a reused one, when
    `git -C <worktree path> rev-parse -q --verify MERGE_HEAD` exits 0, clear the merge before
-   the spawn, which drops its uncommitted half-made resolution and no commit:
-   - `git -C <worktree path> add -A`, since git refuses the abort over some unstaged edits;
-   - `git -C <worktree path> merge --abort`.
+   the spawn. Nothing there tells a half-made resolution from a person's edit, so all of it
+   is stashed, each changed or untracked file as it stands on disk, and no commit moves;
+   ignored files stay where they are. In this order:
+   - `git -C <worktree path> add -A`, since git refuses to stash unmerged paths;
+   - `git -C <worktree path> stash push -m "<task-id> cut-off merge"`, which also ends the
+     merge, except that it saves nothing and leaves the merge open when the files equal the
+     tip's;
+   - `git -C <worktree path> merge --quit`, which ends a merge left open so and otherwise
+     does nothing.
 
-   When `git -C <worktree path> status --porcelain` then still prints something, the edits
-   are not the merge's: discard nothing and end the run with
-   `failed: <task-id> branch update: <worktree path> has uncommitted changes`. With no hit,
-   the implementer first runs `git -C <worktree path> reset --keep <branch>`; on a hit it
-   never resets.
+   One that fails ends the run, the rest not run, with
+   `failed: <task-id> branch update: cannot clear the merge in <worktree path>: <error>`.
+   When there was no merge to clear and `git -C <worktree path> status --porcelain` prints
+   something, discard nothing and end the run with
+   `failed: <task-id> branch update: <worktree path> is dirty; stash or discard its edits`.
+   With no hit, the implementer first runs `git -C <worktree path> reset --keep <branch>`;
+   on a hit it never resets.
 
    Spawn one implementer there at the complexity's implementation model, with no
    `isolation`, briefed as the conflict implementer of `/dev:implement-story`'s "Landing"

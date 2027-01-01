@@ -3066,7 +3066,7 @@ fresh
 rewrite references/orchestration.md sed 's/ exits 0 or there is no `<base>`/ exits 0/'
 sec=6 expect "a stray-commit range test with no outcome for a repo with no origin fails" 1 "a test picks the stray-commit range of a standalone task's branch"
 fresh
-rewrite skills/implement-task/SKILL.md sed 's/its range the one that check picks/its range the origin one/'
+rewrite skills/implement-task/SKILL.md sed 's/`<range>` being the one that check picks/`<range>` being the origin one/'
 sec=17 expect "a delivery that names its own stray-commit range fails" 1 "the delivery's stray-commit range is the one the Delivery section picks"
 fresh
 rewrite skills/implement-task/SKILL.md sed 's/lacks does not count as a hit/lacks counts as a hit/'
@@ -3075,8 +3075,17 @@ fresh
 rewrite skills/implement-task/SKILL.md sed 's/a worktree registered there already is reused/a worktree is added/'
 sec=17 expect "a branch update that never reuses a worktree fails" 1 "the merge reuses a worktree an earlier run left"
 fresh
-rewrite skills/implement-task/SKILL.md sed 's/<worktree path> add -A`/<worktree path> @`/; s/<worktree path> merge --abort`/<worktree path> add -A`/; s/<worktree path> @`/<worktree path> merge --abort`/'
-sec=17 expect "a cut-off merge aborted before its edits are staged fails" 1 "out of order: a cut-off merge's edits are staged before the abort"
+rewrite skills/implement-task/SKILL.md sed 's/<worktree path> add -A`/<worktree path> @`/; s/<worktree path> stash push \(.*\)`/<worktree path> add -A`/; s/<worktree path> @`/<worktree path> stash push -m "<task-id> cut-off merge"`/'
+sec=17 expect "a cut-off merge stashed before its files are staged fails" 1 "out of order: a cut-off merge's files are staged before the stash"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/<worktree path> merge --quit`/<worktree path> @`/; s/<worktree path> stash push \(.*\)`/<worktree path> merge --quit`/; s/<worktree path> @`/<worktree path> stash push -m "<task-id> cut-off merge"`/'
+sec=17 expect "a cut-off merge forgotten before it is stashed fails" 1 "out of order: a cut-off merge is stashed before it is forgotten"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/goes on a `stash:` line/is left out/'
+sec=17 expect "a report that leaves out a cut-off merge's stash fails" 1 "the report names each stash a cut-off merge left"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/starts at step 1 when the PR is conflicted/starts at step 5 when the PR is conflicted/'
+sec=17 expect "a conflicted update already pushed that starts at the fast-forward fails" 1 "an update already pushed merges again when its PR conflicts"
 # the skill exists, so /dev:task-orchestrator's refusal and the glossary naming it pass the
 # namespace rule; without its dir they fail there
 fresh
