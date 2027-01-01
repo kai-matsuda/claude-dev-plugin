@@ -1675,8 +1675,8 @@ para_has "$head_standalone_task" "the paragraph: the PR opened ready" 'a PR open
 para_has "$head_standalone_task" "the paragraph: the close at delivery" 'closes the task at delivery'
 para_has "$head_standalone_task" "the paragraph: the table keeps three rows" 'the table keeps its three rows'
 # a rerun's merge guard applies to an open task only, as implement-task's step 1 says (INFRA-37)
-para_has "$head_standalone_task" "the paragraph: the merge guard on a rerun is for an open task only, a closed task is reported from its notes" 'a closed task with one is finished and reported from its notes'
-para_has "$head_standalone_task" "the paragraph: the merge guard on a rerun applies to an open task only" 'a rerun applies the merge guard on the `pr:` note only'
+para_has "$head_standalone_task" "the paragraph: a rerun applies the merge guard on the pr: note" 'a rerun applies the merge guard on the `pr:` note only'
+para_has "$head_standalone_task" "the paragraph: the merge guard is for an open task, a closed one is finished" 'to an open task; a closed task with one is finished'
 # the spawned form, one procedure with the owner as its parameter (dev-o703.1.3)
 para_has "$head_standalone_task" "the paragraph: spawned with a brief naming its owner worktree" 'or spawned with a brief naming its owner worktree'
 para_has "$head_standalone_task" "the paragraph: one procedure with the owner as its parameter" 'with the owner as its parameter'
@@ -2483,7 +2483,8 @@ line_lacks "$G3" "the gate running the check command itself" 'run the check comm
 line_lacks "$G3" "a second copy of the check-record call in the skill" "$rec_call"
 line_has "$G3" "the gate names the orchestration doc's Check record as the writer's rule" "Only you write a record, never an implementer (the orchestration doc's Check record)"
 line_has "$G3" "the gate reviews with mattpocock-skills:code-review" "$pin_code_review_tool"
-line_has "$G3" "the reviewer brief names the harness-route diff" '`git -C <worktree path> diff <branch>...HEAD`'
+line_has "$G3" "the reviewer brief names the worktree's HEAD diff on either route" 'Name the worktree path and this diff in both briefs, on either route: `git -C <worktree path> diff <branch>...HEAD`, since a gate entry'"'"'s branch can be a `worktree-agent-<id>` one'
+line_lacks "$G3" "a reviewer diff naming a task/<task-slug> branch that a gate entry may not have" 'diff <branch>\.\.\.task/<task-slug>'
 line_lacks "$G3" "the per-round check log" 'checks-<round>-<k>.log'
 line_has "$G3" "a red gate reads the tail the script prints, never the whole output" 'Red: read the tail the script prints'
 line_has "$G3" "a red gate's note form (checks <round>: red <command>)" '`bd -C <owner> note <task-id> "checks <round>: red <command>"`'
@@ -2608,20 +2609,25 @@ hasc "the report's task line" 'task:    <task-id> <title>'
 hasc "the report's resume line" 'resume:  /dev:implement-task <task-id>'
 # the spawned form (dev-o703.1.3): the owner is a worktree the brief names, the same procedure
 # with the owner as its parameter; what a spawned run does with no user to ask and what it
-# hands back to its caller is stated (dev-o703.1.3)
+# hands back to its caller is stated
 hasc "the frontmatter names the spawned form" 'spawned by a caller whose brief names its owner worktree'
 hasc "a spawned owner is a worktree of the repo already on the task branch" 'a worktree of the repo whose beads hold the task, already on `feat/<task-id>`'
 hasc "a spawned brief whose path is no worktree on the task branch is refused" '`<task-id> refused: <owner> is not a worktree on feat/<task-id>`'
 hasc "a spawned run's task orchestrator brief orders the hand-rolled route" 'A spawned run adds `worktree route: hand-rolled` to it'
 hasc "a spawned run's implementer worktree is hand-rolled inside the owner" 'is hand-rolled inside `<owner>`'
 hasc "a spawned run's worktree left by an earlier invocation is outside the owner, so the probe misses it" 'a worktree an earlier invocation left outside `<owner>` is not found by that probe'
-hasc "a leftover task branch checked out elsewhere blocks the hand-rolled add" 'a `task/<task-id>` branch still checked out there makes the hand-rolled `worktree add` fail'
+hasc "a leftover on a worktree-agent branch is rebuilt from a claim entry" 'If it is on a `worktree-agent-<id>` branch, the probe'"'"'s next spawn is a claim entry and the earlier commits go unused'
+hasc "a leftover with the task branch checked out fails the hand-rolled add in the task orchestrator's step 2" 'if `task/<task-id>` is checked out there, the hand-rolled `worktree add` fails in the task orchestrator'"'"'s step 2, which reports `failed:`, and step 4 ends the run after its one retry'
+hasc "the caller clears a leftover by removing the worktree and keeping its branch, which the probe then finds" 'with `git worktree remove`, which keeps its branch, and the probe then finds that branch by its commits'"'"' `Bead:` trailer'
+lacksf "a leftover worktree ending the run at step 2" 'or the run ends `failed:` at step 2'
 hasc "a spawned merge guard that cannot decide ends the run" 'ends instead with `failed: <task-id> merge state unknown (<pr: value>): say whether it merged, then re-run`'
 hasc "a spawned run's merge-state-unknown is no case for the same brief" 'A `merge state unknown` line is the exception, answered as step 1 says'
 hasc "a spawned run is already on the task branch, so step 2 only writes the note" 'so neither switch runs and only the `branch:` note is written'
 hasc "the owner worktree is never removed by the run" '`<owner>` itself is never removed here'
-hasc "a spawned run's caller answers the resume line with a brief for that bead" 'the caller answers by spawning again with a brief for the bead `resume:` names'
-hasc "a split's first new bead needs its own owner worktree and brief" 'after a split that bead needs an owner worktree and brief of its own'
+hasc "a resume: naming the task, undelivered, is answered by spawning again with the same brief" 'When `resume:` names `<task-id>` and the task is not delivered, typing it in the repo would stop at step 2'"'"'s switch'
+hasc "a split's resume: names a bead nothing holds, typed or spawned with an owner worktree of its own" 'After a split, `resume:` names the first new bead, which no worktree holds on `feat/<new-id>`: it is typed in the repo, or spawned with a brief naming an owner worktree of its own'
+hasc "a delivered task needs no spawn" 'A delivered task needs no spawn: a rerun reports it from its notes'
+lacksf "the resume: reason stated for every task" 'Typed in the repo while the owner worktree holds `<branch>`, `resume:` would stop'
 hasc "a spawned merge-state-unknown is answered by the person, not by the same brief" 'Its caller does not spawn again with the same brief, which reaches the same undecided guard'
 hasc "a spawned merge-state-unknown goes to the person through the caller's report" 'it hands the `failed:` line to the person, who types `/dev:implement-task <task-id>` after the caller removes the owner worktree'
 lacks "a story line in the report" '^ *story: '
