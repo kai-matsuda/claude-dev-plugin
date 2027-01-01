@@ -1,53 +1,48 @@
 #!/bin/sh
-# glossary-lint: flags prose that uses a word a GLOSSARY.md lists under _Avoid_.
+# glossary-lint: lists every prose use of the terms a rename retires, for the sweep that
+# follows the rename. Run it by hand; make check does not run it (dev-g2eo).
 #
-# Run from anywhere inside a git repo. Every tracked GLOSSARY.md applies to the
-# files under its own directory, so a root glossary covers the repo and a
-# context glossary (src/<context>/GLOSSARY.md) covers its context.
+# Usage: glossary-lint.sh <term>...
 #
-# Prose is tracked Markdown, minus glossaries, docs/specs/ (past plans) and any
-# .beads/ (tool-generated), plus doc comments in the languages listed in
-# doc_prefix below (Rust /// and //! lines, shell # comment lines). A shell line counts
-# when it starts with #, so a heredoc body line starting with # is linted and a trailing
-# "cmd # comment" is not; doc_prefix is the knob. Fenced blocks and
-# `code spans` are skipped: identifiers are not prose. Avoid terms match literally, as
-# whole words with an optional s/es. A hyphen or a line break counts as the space of a
-# multi-word term, so "rules-doc" and "rules" ending one line over "doc" starting the
-# next both match "rules doc"; the line break joins only inside one paragraph or comment
-# block (a blank line, heading, list item, table row, fence or non-comment line ends it;
-# a list item can still start a join with its own continuation line), and the hit names
-# the line the term starts on. A leading ">" is stripped from Markdown lines first, so a
-# blockquote's lines join. Not handled: a Rust "///" line starting with "#" is read as a
-# doc comment line, not a heading, so it does not end a join (headings are Markdown-only).
+# Run from anywhere inside a git repo. A term is matched as given, so a multi-word term is
+# one argument: glossary-lint.sh "rules doc" sub-orchestrator.
 #
-# Senses a glossary permits go in .glossary-allow at the repo root, one per
-# line as "<path> <term>  # reason"; each allows the term everywhere in <path>.
+# Prose is tracked Markdown, minus GLOSSARY.md and GLOSSARY-MAP.md (where a retired term
+# lives as an _Avoid_ entry), docs/adr/ and docs/specs/ (records that keep the words of
+# their day, at the root or under any directory) and any .beads/ (tool-generated), plus doc
+# comments in the languages listed in doc_prefix below (Rust /// and //! lines, shell #
+# comment lines). A shell line counts when it starts with #, so a heredoc body line starting
+# with # is searched and a trailing "cmd # comment" is not; doc_prefix is the knob. Fenced
+# blocks and `code spans` are skipped: identifiers are not prose. A term matches literally,
+# as a whole word with an optional s/es. A hyphen or a line break counts as the space of a
+# multi-word term, so "rules-doc" and "rules" ending one line over "doc" starting the next
+# both match "rules doc"; the line break joins only inside one paragraph or comment block (a
+# blank line, heading, list item, table row, fence or non-comment line ends it; a list item
+# can still start a join with its own continuation line), and the hit names the line the
+# term starts on. A leading ">" is stripped from Markdown lines first, so a blockquote's
+# lines join. Not handled: a Rust "///" line starting with "#" is read as a doc comment
+# line, not a heading, so it does not end a join (headings are Markdown-only).
 #
-# Entries are "**Term**:" lines followed by "_Avoid_: a, b (note)", the format
-# /mattpocock-skills:domain-modeling writes; *Avoid*, **Avoid**, __Avoid__ and bare
-# Avoid also parse. A note may wrap onto the next lines, up to a blank line or the
-# next entry. A glossary that yields no entries gets a warning on stderr.
-#
-# Exit status: 0 clean (or no glossary, or no file to scan), 1 violations found.
+# Exit status: 0 no use left (or no file to scan), 1 uses found, 2 no term given.
 set -eu
+if [ "$#" -eq 0 ]; then
+  echo "usage: glossary-lint.sh <term>..." >&2
+  exit 2
+fi
 cd "$(git rev-parse --show-toplevel)"
 
-glossaries=$(git ls-files -- 'GLOSSARY.md' '**/GLOSSARY.md')
-if [ -z "$glossaries" ]; then
-  echo "glossary-lint: no GLOSSARY.md in this repo; nothing to check"
-  exit 0
-fi
-
 files=$(git ls-files -- '*.md' '*.rs' '*.sh' \
-  ':!GLOSSARY.md' ':!**/GLOSSARY.md' ':!GLOSSARY-MAP.md' ':!docs/specs/' \
+  ':!GLOSSARY.md' ':!**/GLOSSARY.md' ':!GLOSSARY-MAP.md' \
+  ':!docs/adr/' ':!**/docs/adr/**' ':!docs/specs/' ':!**/docs/specs/**' \
   ':!.beads/' ':!**/.beads/**')
 # No files would leave awk reading stdin.
 [ -n "$files" ] || exit 0
 
-# The glossary list goes through the environment: BSD awk rejects newlines in -v.
-export GLOSSARY_LINT_GLOSSARIES="$glossaries"
+# The terms go through the environment: BSD awk rejects newlines in -v.
+GLOSSARY_LINT_TERMS=$(printf '%s\n' "$@")
+export GLOSSARY_LINT_TERMS
 # shellcheck disable=SC2086 # $files is a newline-separated path list
-exec awk -v allowfile=.glossary-allow '
+exec awk '
 # Doc-comment line prefixes by file extension. Extend per language.
 function doc_prefix(file) {
   if (file ~ /\.rs$/) return "^[[:space:]]*//[/!] ?"
@@ -67,22 +62,6 @@ function block_start(t, list_too) {
   if (t ~ /^[[:space:]]*(#|\|)/) return 1
   return list_too && t ~ /^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]/
 }
-# Record the terms of one _Avoid_ note (all its lines joined) for glossary dir d, entry h.
-function add_avoid(note, d, h,    n, i, t, k, parts) {
-  # /mattpocock-skills:domain-modeling writes _Avoid_:; accept *Avoid*, **Avoid**, __Avoid__, Avoid.
-  sub(/^[_*]*[Aa][Vv][Oo][Ii][Dd][_*]*: */, "", note)
-  # Notes are parenthetical, and one may hold commas; an unclosed one runs to the end.
-  gsub(/\([^)]*\)/, "", note); sub(/\(.*/, "", note)
-  n = split(note, parts, ",")
-  for (i = 1; i <= n; i++) {
-    t = tolower(parts[i]); gsub(/^ +| +$/, "", t)
-    if (t == "") continue
-    k = d SUBSEP t
-    # Tested before the assignment: mawk creates use[k] before evaluating the right side.
-    if (k in use) use[k] = use[k] " or " tolower(h)
-    else use[k] = tolower(h)
-  }
-}
 # True when term t appears in s as a whole word, optionally plural (s/es). Matched with
 # index(), not a regex: a term may hold metacharacters (a.b, c++) that must match literally.
 function has_word(s, t, cut,    i, at, rest) {
@@ -98,38 +77,10 @@ function has_word(s, t, cut,    i, at, rest) {
   return 0
 }
 BEGIN {
-  ng = split(ENVIRON["GLOSSARY_LINT_GLOSSARIES"], gs, "\n")
-  for (g = 1; g <= ng; g++) {
-    dir = gs[g]; sub(/GLOSSARY\.md$/, "", dir)
-    head = ""; entries = 0; note = ""
-    while ((getline line < gs[g]) > 0) {
-      # An _Avoid_ note wraps onto the following lines until a blank line or the next entry.
-      if (note != "") {
-        if (line !~ /^[[:space:]]*$/ && line !~ /^\*\*[^*]+\*\*:/ && tolower(line) !~ /^[_*]*avoid[_*]*:/ && line !~ /^#/) {
-          note = note " " line; continue
-        }
-        add_avoid(note, dir, head); note = ""
-      }
-      # Tested before the entry heading: **Avoid**: is bold too.
-      if (tolower(line) ~ /^[_*]*avoid[_*]*:/) {
-        note = line
-      } else if (line ~ /^\*\*[^*]+\*\*:/) {
-        head = line; sub(/^\*\*/, "", head); sub(/\*\*:.*/, "", head)
-        entries++
-      }
-    }
-    if (note != "") add_avoid(note, dir, head)
-    close(gs[g])
-    # A glossary with no **Term**: entries checks nothing; say so rather than pass silently.
-    if (!entries)
-      printf "glossary-lint: warning: parsed no **Term**: entries from %s; has the glossary format changed?\n", gs[g] > "/dev/stderr"
-  }
-  while ((getline line < allowfile) > 0) {
-    sub(/#.*/, "", line)
-    if (split(line, f, " ") >= 2) {
-      term = f[2]; for (i = 3; i in f; i++) term = term " " f[i]
-      allow[f[1], tolower(term)] = 1
-    }
+  nt = split(ENVIRON["GLOSSARY_LINT_TERMS"], given, "\n")
+  for (i = 1; i <= nt; i++) {
+    # A term that is all hyphens or spaces norms to nothing and would match everywhere.
+    if (norm(tolower(given[i])) != "") shown[norm(tolower(given[i]))] = given[i]
   }
   hits = 0
 }
@@ -150,17 +101,12 @@ FNR == 1 { fence = 0; prev = ""; prefix = doc_prefix(FILENAME); md = FILENAME ~ 
   # a list item does not, so its continuation line still joins with it.
   brk = md && block_start(text, 0)
   if (cur == "" || (md && block_start(text, 1))) prev = ""
-  for (k in use) {
-    split(k, p, SUBSEP)
-    # A prefix test, not index(FILENAME, p[1]) == 1: awks disagree on index(s, "") for the root glossary.
-    if (substr(FILENAME, 1, length(p[1])) != p[1]) continue
-    if ((FILENAME, p[2]) in allow) continue
-    t = norm(p[2])
+  for (t in shown) {
     line = 0
     if (has_word(cur, t, 0)) line = FNR
     else if (prev != "" && has_word(prev " " cur, t, length(prev))) line = FNR - 1
     if (line) {
-      printf "%s:%d: \"%s\" is on the glossary avoid list; use %s\n", FILENAME, line, p[2], use[k]
+      printf "%s:%d: \"%s\" is a retired term\n", FILENAME, line, shown[t]
       hits++
     }
   }

@@ -62,7 +62,7 @@
 #      none of the retired vocabulary (dev-9k5.1.11): the epic, task and landing roles, the
 #      built-in review by name, the two-review-tools paragraph, the review marker, the lint
 #      command and the test seams as checks (the glossary lists them under _Avoid_, docs/adr/
-#      keeps them through .glossary-allow); and no rule that moved to harness.md cited at the
+#      keeps them as a frozen record); and no rule that moved to harness.md cited at the
 #      orchestration doc (dev-zra), nor a beads database gate on the .beads/ directory alone
 #      (dev-e87). docs/specs keeps every list. No other section repeats a phrase this
 #      sweep covers, so a seeded one fails here alone;
@@ -1279,7 +1279,7 @@ while IFS= read -r f; do
   lacksw "the retired Check record call name in $f" 'Check record call'
 done <<<"$swept"
 # the root glossary lists the retired vocabulary under _Avoid_ (and docs/adr/ keeps its
-# historical sense through .glossary-allow), so only the two-gate wording is swept there
+# historical sense as a frozen record), so only the two-gate wording is swept there
 f=$glossary_md
 lacksw "retired two-gate wording in $f" "$retired_loop"
 lacksw "retired review-only gate wording in $f" "$retired_gate"
