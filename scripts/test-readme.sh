@@ -66,6 +66,6 @@ fx_check "developing: bump plugin.json version on merge to main" bash -c 'grep -
 impl=$(section "$readme" "Implementing standalone tasks")
 fx_check "standalone tasks: /dev:implement-task for one task (dev-o703.1.7)" grep -q '`/dev:implement-task <task-id>` implements one standalone task' <<<"$impl"
 fx_check "standalone tasks: /dev:implement-backlog for several at once, typed in the repo (dev-o703.1.7)" bash -c 'tr "\n" " " <<<"$1" | grep -q "implement-backlog. is for several at once: typed in the repo"' _ "$impl"
-fx_check "standalone tasks: only a task that delivers gets a PR (dev-o703.1.7)" bash -c 'tr "\n" " " <<<"$1" | grep -q "each task that delivers gets a PR of its own"' _ "$impl"
+fx_check "standalone tasks: each task that delivers gets a PR of its own (dev-o703.1.7)" bash -c 'tr "\n" " " <<<"$1" | grep -q "each task that delivers gets a PR of its own"' _ "$impl"
 
 fx_report_fails
