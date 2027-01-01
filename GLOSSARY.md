@@ -419,9 +419,10 @@ build; after a red on a resolved tree, the brief also carries that red record's 
 _Avoid_: re-entry, resume entry
 
 **Backlog**:
-A repo's standalone tasks, the set `/dev:implement-backlog` plans from. Its plan covers the
-ones labelled `ready-for-agent` that `bd ready` lists; the tasks workable now within it are
-the backlog frontier (Frontier).
+A repo's standalone tasks, the set `/dev:implement-backlog` plans from. Typed bare, its plan
+covers the ones labelled `ready-for-agent` that `bd ready` lists; given task ids, it also
+plans a claimed task (a resume) and a closed one whose open PR conflicts (a branch update).
+The tasks of the backlog workable now are the backlog frontier (Frontier).
 _Avoid_: backlog as a synonym for the frontier
 
 **Backlog orchestrator**:
