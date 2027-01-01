@@ -215,8 +215,9 @@
 #  20. `/implement-backlog`: typed by a person only, its refusals, each skipped: line, the prediction
 #      brief's read-only rule and the fallback with no Agent tool, the plan script, its native edge
 #      records, the wording of a missing url, the duplicate? line and the confirmation step; no bead
-#      write (dev-o703.1.5). After the confirmation: the owner worktrees, the spawn and its brief,
-#      the report lines and the two named end states (dev-o703.1.6).
+#      write (dev-o703.1.5). After the confirmation: what starts nothing, the signal of a cut-off
+#      agent, the owner worktrees, the spawn and its brief, the report lines and the two named end
+#      states (dev-o703.1.6).
 # Usage: scripts/lint-skill-docs.sh [implement-spec SKILL.md [WORKFLOW.md]]
 # A section whose doc is missing fails naming it ("missing document: <path>") rather than being
 # skipped, so a renamed skill or reference doc cannot turn its checks off (dev-dov); each section
@@ -3354,6 +3355,12 @@ hasc "a backlog session with no Agent tool starts nothing" '`failed: no Agent to
 hasc "the backlog settles its resumes by the Cut-off agents rule" "the harness doc's $rule_cut_off"
 hasc "the owner worktree has one path per task" '`<owner>/.worktrees/backlog-<id>`'
 hasc "an existing task branch is checked out as it is" '`git -C <owner> worktree add <owner>/.worktrees/backlog-<id> feat/<id>`'
+hasc "a task branch only on origin is checked out with no tracking" '`git -C <owner> worktree add --no-track -b feat/<id> <path> origin/feat/<id>`'
+hasc "the stray worktree's removal is among the session's own changes" 'removes a worktree an earlier run of the task left elsewhere'
+hasc "the plan says when confirming it starts nothing" 'confirming the plan will start nothing'
+hasc "a cut-off agent is told from a running one" 'A cut-off agent stays listed as running'
+hasc "a failed fetch ends the invocation" '`failed: fetch origin: <error>`'
+hasc "an invocation that can start nothing still reports in full" "step 7's whole report"
 hasc "a worktree outside the owner worktree goes before the spawn" 'Remove a worktree an earlier run of the task left outside its owner worktree'
 hasc "every task starts at once" 'one agent per frontier task and per branch update, all in one message, with no cap'
 hasc "a started task is spawned at opus" "$pin_spawn_at_opus"
@@ -3362,6 +3369,8 @@ hasc "the brief names the owner worktree" '`Owner <owner>/.worktrees/backlog-<id
 hasc "a failure stops no other task" 'A failure stops nothing else'
 hasc "a delivered task's worktree is removed only when clean" 'removed when it is clean, and its branch is kept'
 hasc "a failed task's worktree stays" 'After a failure or a cut-off the owner worktree stays'
+hasc "a failed task's worktree is reported" 'goes on a `worktrees:` line'
+hasc "the resume ids have an order" 'in the order of the plan'"'"'s `tasks:`'
 hasc "the backlog never waits for a merge" 'It never waits for a merge'
 hasc "the report names a delivered PR" 'PR: <id> <PR url>'
 hasc "the report names a failed task" 'failed: <id> <reason>'

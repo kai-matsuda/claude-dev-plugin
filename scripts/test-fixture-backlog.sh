@@ -20,6 +20,9 @@
 # The run assert builds each delivered branch and runs it, so a bead closed over missing code fails. It
 # cannot tell who wrote the code: the brief has the run name every agent it spawned, and whoever drives
 # the case checks that against the transcript. No case makes a task fail or cuts an agent off.
+# The run case needs a session from which three further levels of agents can be spawned: implement-task,
+# task orchestrator, implementer. With fewer, the run ends `failed: no Agent tool` and its assert fails:
+# that says the session was too deep, not that the skill is wrong.
 set -uo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 skill=$repo_root/skills/implement-backlog/SKILL.md
@@ -203,12 +206,15 @@ T
 - No person is present. Where the skill shows the plan, write it to $out/plan.txt and take the
   person's answer at the confirmation step to be "confirm". Answer no other question that way:
   if the skill has you ask one, save the question as the report (below) and stop.
+- This run needs three further levels of agents below you: implement-task, task orchestrator,
+  implementer. With fewer it ends \`failed: no Agent tool\`, and the case's assert fails.
 - Go on as the skill says, for real: every task is built by the agents the skill has you spawn.
   Never do a task's work yourself, never write a bead's note or close a bead yourself, and never
   write a report line for something that did not happen. If you have no Agent tool, do what the
-  skill says for that. Add to each brief you spawn: "If you, or an agent below you, have no Agent
-  tool, do no one else's work in its place: end with the line \`failed: no Agent tool\`, naming the
-  agent that lacked it." A run that ends that way is a true result, and the report says so.
+  skill says for that, its whole final report included. Add to each brief you spawn: "If you,
+  or an agent below you, have no Agent tool, do no one else's work in its place: end with the line
+  \`failed: no Agent tool\`, naming the agent that lacked it." A run that ends that way is a
+  true result, and the report says so.
 - The repo is a throwaway fixture with no remote. Nothing is pushed, and nothing outside $out
   changes.
 - Save the skill's final report, whole, to $out/report.txt once every agent has reported. Write

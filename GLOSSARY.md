@@ -164,8 +164,10 @@ _Avoid_: target repo, task repo
 
 **Owner worktree**:
 A linked worktree of the owner repo on `feat/<task-id>`, which the caller of a spawned
-`/dev:implement-task` makes, names in its brief as `Owner <path>` and removes when done.
-The spawned run takes it as its owner in place of the session's repo and never removes it.
+`/dev:implement-task` makes and names in its brief as `Owner <path>`. After a delivery the
+caller removes it when it is clean. After a failure or a cut-off it stays for a later spawn
+to reuse, unless only the typed form can go on. The spawned run takes it as its
+owner in place of the session's repo and never removes it.
 
 **Text blocker**:
 A line under a story's `## Blocked by` naming the bead that story waits on: a human gate
@@ -415,9 +417,9 @@ _Avoid_: re-entry, resume entry
 **Backlog orchestrator**:
 The session that runs `/dev:implement-backlog`: it computes the backlog's task graph, shows
 the plan for the person to confirm, and starts one `/dev:implement-task` per task of the
-backlog frontier. It schedules and does not gate: it has no tier, no unit bead, no review
-and no state of its own, so a cut-off one is replaced by typing the command again, which
-reads each task's state from its bead.
+backlog frontier, resumes included, and per branch update. It schedules and does
+not gate: it has no tier, no unit bead, no review and no state of its own, so a cut-off one
+is replaced by typing the command again, which reads each task's state from its bead.
 _Avoid_: batch orchestrator, scheduler, dispatcher
 
 **Prediction agent**:
@@ -634,7 +636,8 @@ red or review, after its three fix-ups, or the push was refused. The invocation 
 stuck task with its open blocker, a red check as `failed: <check> <command>`, a review
 as `failed: review mattpocock-skills:code-review`, or the refused push with its command. An
 invocation of `/dev:implement-backlog` ends in one when nothing is in flight and a task it
-started failed, even when other tasks wait only on a merge.
+started failed, or one it was to start could not be started, even when other tasks wait only
+on a merge.
 _Avoid_: deadlock, hang
 
 **Repo manifest**:
