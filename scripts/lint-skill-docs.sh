@@ -2614,7 +2614,7 @@ hasc "a spawned owner is a worktree of the repo already on the task branch" 'a w
 hasc "a spawned brief whose path is no worktree on the task branch is refused" '`<task-id> refused: <owner> is not a worktree on feat/<task-id>`'
 hasc "a spawned run's task orchestrator brief orders the hand-rolled route" 'A spawned run adds `worktree route: hand-rolled` to it'
 hasc "a spawned run's implementer worktree is hand-rolled inside the owner" 'is hand-rolled inside `<owner>`'
-hasc "a spawned run's leftover typed-run worktree is outside the owner, so the probe misses it" 'a worktree an earlier typed run left outside `<owner>` is not found by that probe'
+hasc "a spawned run's worktree left by an earlier invocation is outside the owner, so the probe misses it" 'a worktree an earlier invocation left outside `<owner>` is not found by that probe'
 hasc "a leftover task branch checked out elsewhere blocks the hand-rolled add" 'a `task/<task-id>` branch still checked out there makes the hand-rolled `worktree add` fail'
 hasc "a spawned merge guard that cannot decide ends the run" 'ends instead with `failed: <task-id> merge state unknown (<pr: value>): say whether it merged, then re-run`'
 hasc "a spawned run's merge-state-unknown is no case for the same brief" 'A `merge state unknown` line is the exception, answered as step 1 says'
