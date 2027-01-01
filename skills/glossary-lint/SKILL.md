@@ -8,9 +8,9 @@ disable-model-invocation: true
 it lists every prose use of them (Markdown, Rust doc comments and shell `#` comments, minus
 code) with its file and line, also when a hyphen or a line break inside one paragraph or
 comment block splits the term. It skips `GLOSSARY.md`, which lists the retired terms under
-*Avoid*, and `docs/adr/` and `docs/specs/`, which keep the words of their day. A shell line counts as a comment when it starts with `#`, so a
-heredoc body line starting with `#` is searched and a trailing `cmd # note` is not
-(`doc_prefix` in the script is the knob). A Markdown blockquote's lines join like any
+*Avoid*, and `docs/adr/` and `docs/specs/`, which keep the words of their day. A shell line
+counts as a comment when it starts with `#`, so a heredoc body line starting with `#` is
+searched and a trailing `cmd # note` is not (`doc_prefix` in the script is the knob). A Markdown blockquote's lines join like any
 paragraph; a Rust `///` line starting with `#` is not read as a heading, so it does not end
 a join. The script's header comment is the reference for scope and exit codes.
 

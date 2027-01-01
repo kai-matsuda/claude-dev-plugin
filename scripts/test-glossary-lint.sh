@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Tests for skills/glossary-lint/glossary-lint.sh, the rename sweep: on a throwaway repo, the
-# terms given as arguments are listed with file and line and the run exits 1; with no use left
-# it exits 0; with no usable term (none, or only empty or hyphen-only ones) it prints its usage
-# and exits 2; a term is matched as a whole word
-# (also plural), literally when it holds regex metacharacters, across a hyphen or a line break
-# in Markdown (also a blockquote) and in a shell # comment, and never in a fence, a code span,
-# across a paragraph break, heading, list item or table row, in a GLOSSARY.md, under .beads/,
-# docs/adr/ or docs/specs/; it ignores every _Avoid_ list; every installed awk gives the same
-# output; a tree with nothing to scan exits 0 without reading stdin.
+# terms given as arguments are listed with file and line and the run exits 1; with no use
+# left it exits 0; with no usable term (none, or only empty or hyphen-only ones) it prints
+# its usage and exits 2; a term is matched as a whole word (also plural), literally when it
+# holds regex metacharacters, across a hyphen or a line break in Markdown (also a blockquote)
+# and in a shell # comment, and never in a fence, a code span, across a paragraph break,
+# heading, list item or table row, in a GLOSSARY.md, under .beads/, docs/adr/ or
+# docs/specs/; it ignores every _Avoid_ list; every installed awk gives the same output; a
+# tree with nothing to scan exits 0 without reading stdin.
 # Usage: scripts/test-glossary-lint.sh
 set -uo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -59,7 +59,7 @@ fx_check "a word on the glossary's _Avoid_ list is not swept unless named" eval 
 fx_check "the hits are exactly the seeded ones" grep -qF 'glossary-lint: 7 use(s)' <<<"$out"
 
 out=$(run_lint "$repo" "blocker")
-fx_check "a named term is swept in every file but the glossary" exit_is 1 "$out"
+fx_check "a named term is swept in every file but the glossary" grep -qF 'glossary-lint: 1 use(s)' <<<"$out"
 fx_check "a named term is listed with its file and line" grep -qF 'clean.md:3: "blocker"' <<<"$out"
 
 out=$(run_lint "$repo" "no such term")
@@ -73,7 +73,9 @@ out=$(run_lint "$repo" "" "-" " ")
 fx_check "an empty or hyphen-only term is no term: exit 2" exit_is 2 "$out"
 fx_check "an empty or hyphen-only term prints the usage" grep -qF 'usage: glossary-lint.sh <term>...' <<<"$out"
 out=$(run_lint "$repo" "" "manual step")
-fx_check "an empty term beside a usable one is dropped" exit_is 1 "$out"
+fx_check "an empty term beside a usable one is dropped" fx_eq "$(run_lint "$repo" "manual step")" "$out"
+out=$(run_lint "$repo" $'manual step\n\nhuman ticket')
+fx_check "a blank line inside one term argument makes no empty term" fx_eq "$(run_lint "$repo" "manual step" "human ticket")" "$out"
 
 # every awk on this machine gives the default awk's output, through a PATH shim so the lint's
 # own "awk" resolves to it; dynamic regexes differ between BSD awk, gawk, mawk and busybox

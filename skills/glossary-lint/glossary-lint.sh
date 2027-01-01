@@ -23,8 +23,9 @@
 # lines join. Not handled: a Rust "///" line starting with "#" is read as a doc comment
 # line, not a heading, so it does not end a join (headings are Markdown-only).
 #
-# An empty or hyphen-only term is dropped (it would match everywhere); a run left with no
-# term, as when an unset variable is passed, is the usage error, not a clean sweep.
+# An empty or hyphen-only term, also a blank line inside one argument, is dropped (on some
+# awks it would match everywhere); a run left with no term, as when an unset variable is
+# passed, is the usage error, not a clean sweep.
 #
 # Exit status: 0 no use left (or no file to scan), 1 uses found, 2 no usable term given.
 set -eu
@@ -83,7 +84,10 @@ function has_word(s, t, cut,    i, at, rest) {
 }
 BEGIN {
   nt = split(ENVIRON["GLOSSARY_LINT_TERMS"], given, "\n")
-  for (i = 1; i <= nt; i++) shown[norm(tolower(given[i]))] = given[i]
+  for (i = 1; i <= nt; i++) {
+    key = norm(tolower(given[i]))
+    if (key != "") shown[key] = given[i]
+  }
   hits = 0
 }
 FNR == 1 { fence = 0; prev = ""; prefix = doc_prefix(FILENAME); md = FILENAME ~ /\.md$/ }
