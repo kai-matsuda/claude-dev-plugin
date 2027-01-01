@@ -92,7 +92,7 @@ refuses "--include='*.md'" $'((a); (b))\ngrep -r --include=*.md foo .'
 refuses "guard-glob" 'grep -r --include=*.$ext foo .'
 refuses_without "'*.\$ext'" 'grep -r --include=*.$ext foo .'
 refuses_without "'*.\`x\`'" 'grep -r --include=*.`x` foo .'
-# the suggestion stops at the closing backtick of the substitution it sits in
+# the quoted rewrite stops at the closing backtick of the substitution it sits in
 refuses_ending "--include='*.md'" 'x=`grep -r foo --include=*.md`'
 refuses_ending "--include='*.md'" 'x=$(grep -r foo --include=*.md)'
 
