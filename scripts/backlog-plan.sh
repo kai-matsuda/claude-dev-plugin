@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The backlog's plan (glossary: Task graph, Write set, Overlap edge, Frontier) as one call: records
-# on stdin, the plan on stdout. It reads no beads, git or forge, and the same records in any order
-# give the same plan.
+# The backlog's plan (glossary: Backlog, Task graph, Write set, Overlap edge, Frontier) as one
+# call: records on stdin, the plan on stdout. It reads no beads, git or forge, and the same
+# records in any order give the same plan.
 #
 # Input, one record per line, fields separated by blanks, blank lines skipped:
 #   task <id> <priority> <status> <pr state> [<PR url>]    a candidate of the plan
