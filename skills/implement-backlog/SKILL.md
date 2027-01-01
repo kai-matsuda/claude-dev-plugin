@@ -38,7 +38,8 @@ plan is computed again by every invocation and never stored.
 - **No file or bead edits.** The backlog orchestrator edits no file and writes no bead,
   also after the confirmation: it makes each task's owner worktree, with its branch, removes
   it again, and removes a worktree an earlier run of the task left elsewhere (step 6).
-  Everything else is done by the `/dev:implement-task` agents it spawns.
+  Everything else is done by the `/dev:implement-task` agents it spawns, and by the owed
+  runs of step 7, which add no `assert` note here.
 - Every `bd` command is `bd -C <owner> …` and every `git` command `git -C <owner> …`, one
   command per Bash call, paths spelled out literally (the Literal paths rule in
   `${CLAUDE_PLUGIN_ROOT}/references/harness.md`). Forge commands run as the orchestration
@@ -342,6 +343,12 @@ It never waits for a merge.
 
 ## 7. Report
 
+Before the report, carry out the owed runs. This session is the top-level session, so it
+carries out each `owed:` line with state `owed` in a spawned task's block, as the
+orchestration doc's Owed run says, except that it writes no `assert` note: the state on
+the report's line is the record. A run that fails is also a `failed:` line, and the
+invocation ends as a stall.
+
 Run the plan script once more on the records already held, changed only by what the reports
 say: a delivered task is `closed` and its PR `open`, under the url of its report (the branch
 name with no forge), and a split task's records are replaced by the same ones for each of
@@ -363,6 +370,7 @@ skipped: <id> <reason>
 checks: <id> <content>
 stray: <id> <content>
 stash: <id> <content>
+owed: <id> <script>:<case> <branch> <tip SHA> <owed | pass | fail>
 worktrees: <id> <path> <why it was kept>
 resume: /dev:implement-backlog <ids>
 ended: <stall | human stop | what the person has to do>
@@ -371,7 +379,8 @@ ended: <stall | human stop | what the person has to do>
 - With no forge, `PR:` names the branch and its tip, `PR: <id> feat/<id> <tip SHA>`.
 - A `failed:` line with no id is the whole invocation's: it spawned no task (step 6).
 - The `checks:`, `stray:` and `stash:` lines of a task's block are passed on as they are,
-  the id ahead of the content, and its `worktrees:` lines join those above.
+  the id ahead of the content, and its `worktrees:` lines join those above. Its `owed:`
+  lines are passed on as they are, with the state this session left.
 - A predecessor whose PR was closed unmerged is on a `settle:` line: no merge will release
   its successors, so the person reopens the PR or changes the beads.
 - `resume:` is the exact command that continues: the ids of every planned task not
@@ -384,7 +393,7 @@ ended: <stall | human stop | what the person has to do>
 The `ended:` line says how the invocation ended:
 
 - **Stall**, `ended: stall`: a task this invocation started failed, or could not be started,
-  even when other tasks wait on merges.
+  or an owed run it carried out failed, even when other tasks wait on merges.
 - **Human stop**, `ended: human stop`: none failed, and only merges are awaited.
 - Otherwise, none failed but something besides merges is awaited. This ending is neither
   state and has no name: the line says in a few words what the person has to do, settle a

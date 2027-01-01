@@ -283,13 +283,22 @@ _Avoid_: pre-flight, verification step
 A case in a fixture test (a `scripts/test-fixture-*.sh` that ends in `run_phases`),
 whose seam is a live subagent run: `seed <case>`, the skill run, then `assert <case>`. The
 check command skips one that was never run, so the task gate runs every case the task's diff adds or
-changes, and a new or changed case with no assert record is a blocking finding.
+changes that is not an **Owed run**, and a new or changed case with no assert record is a blocking
+finding unless it is owed.
 _Avoid_: fixture test case, live case
 
 **Assert record**:
 The output of a fixture case's `assert`, which the task orchestrator keeps beside the
 check record (`<owner>/.tmp/checks/<tree>/assert-<case>`) and notes on the task bead.
 _Avoid_: assert log, fixture result
+
+**Owed run**:
+A **Fixture case** whose printed brief needs agent levels below its carrier, which the task
+gate does not run: the task orchestrator notes it `owed <script>:<case>:` on the task, reports
+it, and the top-level session carries it out after the delivery, noting the result as an
+`assert` note (the orchestration doc's Owed run). A finished story "owed" its epic review
+(`/dev:implement-spec`) is a different sense: that is a review still to run, not a case.
+_Avoid_: deferred run, handed-up case
 
 **Seam run**:
 An implementer's own run of the tests at its unit's test seams (its touched modules, for a
@@ -333,7 +342,8 @@ _Avoid_: check gate, test gate, lint gate, seam gate
 The task tier's gate, run by the task orchestrator on the task branch: the check command,
 then the two-axis review, one loop. It exits when the checks are green on the tip the
 review called clean; a live run of each **Fixture case** the task's diff adds or changes
-runs beside the checks. A red or a blocking verdict goes to a fresh implementer by pointer
+runs beside the checks, except an **Owed run**, which the gate leaves to the top-level
+session. A red or a blocking verdict goes to a fresh implementer by pointer
 brief and the loop starts over, three such fix-ups per unit per invocation and the fourth
 `failed`; a minors fix-up and a conflict resolution move the tip, so the checks rerun, but
 no reviewer runs again and no budget is spent: the gate exits on the moved tip once its
