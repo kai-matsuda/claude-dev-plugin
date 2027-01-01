@@ -516,15 +516,40 @@ per level of the stories' DAG, in topological order, so each cutter gets the bre
 every story its own waits on. A cycle is refused before the first wave. The word is the
 task cut's: a batch of task orchestrators is not a wave.
 
+**Task graph**:
+Tasks and the edges that order them, acyclic. A story's task graph is its tasks and their
+native blocking edges, stored in beads. The backlog's task graph is a repo's standalone
+tasks, ordered by their native edges and by overlap edges; it is recomputed on every
+invocation and never stored.
+_Avoid_: work plan, dependency graph, schedule
+
+**Write set**:
+The places in a repo a task is predicted to change or add to, region by region (a symbol, a
+Markdown section or step, a glossary entry, or the point after one), or the places an open
+PR's diff actually touches. A task whose places cannot be predicted has the whole file, or
+the whole repo, as its write set.
+_Avoid_: footprint, touch set
+
+**Overlap edge**:
+An edge of the backlog's task graph between two tasks whose write sets overlap: the same
+region changed by both, the same point added to by both, or an addition next to a region
+the other changes. The higher-priority task goes first. It is a prediction, not a merge
+conflict.
+_Avoid_: conflict edge
+
 **Frontier**:
-Per story: the tasks of one story that `bd ready --parent <story-id>` lists and that
-carry `ready-for-agent` (`bd ready` lists a `ready-for-human` or `needs-triage` child
-all the same), and none at all while the story has an open text blocker
-(`references/orchestration.md`, "Frontier"). A task whose orchestrator ended
-without closing it is unclaimed by the story orchestrator before its next frontier read,
-since a claim outlives its orchestrator and hides the task from `bd ready`; a task that failed
-twice in a run is off that run's frontier though `bd ready` lists it. (The grilling skill uses the
-same word for askable questions; in this repo it means tasks.)
+The tasks of a task graph that are workable now, every predecessor done. How an
+orchestrator marks a task done is its own rule, not part of this word. A story's frontier:
+the tasks of one story that `bd ready --parent <story-id>` lists and that carry
+`ready-for-agent` (`bd ready` lists a `ready-for-human` or `needs-triage` child all the
+same), and none at all while the story has an open text blocker
+(`references/orchestration.md`, "Frontier"). The **backlog frontier**: the tasks of the
+backlog's task graph whose every predecessor's PR has merged, less any whose own PR was
+closed unmerged. A task whose orchestrator ended without closing it is unclaimed by the
+story orchestrator before its next frontier read, since a claim outlives its orchestrator
+and hides the task from `bd ready`; a task that failed twice in a run is off that run's
+frontier though `bd ready` lists it. (The grilling skill uses the same word for askable
+questions; in this repo it means tasks.)
 _Avoid_: ready list, todo, backlog
 
 **Invocation**:
