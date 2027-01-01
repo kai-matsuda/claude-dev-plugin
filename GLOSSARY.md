@@ -160,6 +160,11 @@ from the repo manifest before the story quiz and never re-routes it; every later
 reads it back as the database the story was found in.
 _Avoid_: target repo, task repo
 
+**Owner worktree**:
+A linked worktree of the owner repo on `feat/<task-id>`, which the caller of a spawned
+`/dev:implement-task` makes, names in its brief as `Owner <path>` and removes when done.
+The spawned run takes it as its owner in place of the session's repo and never removes it.
+
 **Text blocker**:
 A line under a story's `## Blocked by` naming the bead that story waits on: a human gate
 task, or another story, in any repo's database, the story's own included. The feature's
