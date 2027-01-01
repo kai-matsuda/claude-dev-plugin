@@ -112,7 +112,7 @@ One line per inbox bead handled:
 
 Then what to type next: `/dev:implement-task <id>` in the owner repo, or
 `bd -C <repo> ready` to see that repo's frontier. When this run routed two or more
-`ready-for-agent` tasks to the same repo, type `/dev:implement-backlog` in that repo
-(it refuses at a workspace root), which plans every `ready-for-agent` standalone
-task that `bd ready` lists there, from one confirmed plan.
-`ready-for-human` tasks do not count.
+`ready-for-agent` tasks to the same repo, type `/dev:implement-backlog` in that repo.
+It refuses at a workspace root; there, type `/dev:implement-task <id>` once per task.
+It plans every `ready-for-agent` standalone task that `bd ready` lists there,
+from one confirmed plan. `ready-for-human` tasks do not count toward the two.
