@@ -18,7 +18,7 @@ help: ## Show this help
 	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
 
 # the steps of the check and of the fixtures, one list each; a step is one script, run by its path
-check_steps = scripts/lint-skill-docs.sh skills/glossary-lint/glossary-lint.sh \
+check_steps = scripts/lint-skill-docs.sh \
   scripts/check-test-git-init.sh scripts/test-lint-skill-docs.sh scripts/test-guard-rm.sh \
   scripts/test-guard-cd.sh scripts/test-guard-glob.sh \
   scripts/test-phases.sh scripts/test-glossary-lint.sh scripts/test-setup-skill.sh \

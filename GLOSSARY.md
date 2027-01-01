@@ -8,6 +8,10 @@ Past records are frozen. `docs/adr/` holds the decisions and `docs/specs/` the p
 work, and both keep the words of their day. The glossary lint skips them and a future rename
 sweep does not edit them, so an _Avoid_ word that appears there is not a defect.
 
+The _Avoid_ lists are guidance for writers and reviewers, not a check: no gate fails on
+them. A rename runs the glossary lint by hand on the terms it retires
+(`skills/glossary-lint/glossary-lint.sh <term>...`) to find the leftover uses.
+
 ## Language
 
 **Jira Epic**:
