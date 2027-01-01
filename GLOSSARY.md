@@ -240,8 +240,8 @@ _Avoid_: redelivered task, resumed task
 Bringing a delivered standalone task's PR up to date with the default branch after the
 forge reports it conflicted: the default branch is merged into the task's branch, the
 resolution is checked and reviewed for standards, and the same PR is delivered again. It
-adds no work, so the task stays closed; one whose first delivery ended on the conflict is
-still open, and closes when the update delivers it.
+adds no work, so the task stays closed; one whose delivery ended on the conflict, or on a
+red check before it, is still open, and closes when the update delivers it.
 _Avoid_: PR refresh, PR rebase
 
 **Merge guard**:

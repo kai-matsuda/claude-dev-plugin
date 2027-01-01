@@ -3087,6 +3087,21 @@ sec=17 expect "a report that leaves out a cut-off merge's stash fails" 1 "the re
 fresh
 rewrite skills/implement-task/SKILL.md sed 's/starts at step 1 when the PR is conflicted/starts at step 5 when the PR is conflicted/'
 sec=17 expect "a conflicted update already pushed that starts at the fast-forward fails" 1 "an update already pushed merges again when its PR conflicts"
+fresh
+rewrite skills/implement-task/SKILL.md sed "s/a closed task's branch update writes/a branch update writes/"
+sec=17 expect "a reopened test that has every branch update write delivered: after the close fails" 1 "a reopened task is one closed after its last delivered: note on the last review: note's tip"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/tip, with or without `merge conflict`/tip, with `merge conflict`/'
+sec=17 expect "an open task let into the branch update only by a merge conflict note fails" 1 "an open task whose delivery ended at the forge gate enters the branch update when its PR is conflicted"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/left open by a merge conflict or a red check closes here/left open by a merge conflict closes here/'
+sec=17 expect "a redelivery that closes only a task left open by a conflict fails" 1 "a task its delivery left open closes at the redelivery"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/finds the stash by that message/finds the stash by its index/'
+sec=17 expect "a report that has a person find a stash by its index fails" 1 "a reported stash is found by its message, since a later stash shifts its index"
+fresh
+rewrite skills/implement-task/SKILL.md sed 's/<worktree path> is dirty; stash or discard its edits/<worktree path> is dirty/'
+sec=17 expect "a dirty worktree's failed: line with no remedy fails" 1 "a dirty worktree with no merge to clear ends the run on a failed: line"
 # the skill exists, so /dev:task-orchestrator's refusal and the glossary naming it pass the
 # namespace rule; without its dir they fail there
 fresh

@@ -2582,7 +2582,7 @@ lacks "the resume path that goes straight to step 5" 'failed at delivery: go str
 # delivered: note naming another tip, none, or that tip with no close or reopen after it: a run cut off before the
 # pr: note or before the close) resumes at delivery (dev-jj4x)
 hasc "a review: note resumes at delivery only for a task not reopened" 'its last `review:` note names `<branch>`'"'"'s tip (`git -C <owner> rev-parse <branch>`), and the task is not reopened (its last `delivered:` note names another tip or none, or names that tip with no close or reopen after it: a run cut off between the `delivered:` and `pr:` notes, or between the `pr:` note and the close, as when a reopened task rebuilt to tip B is cut off after `delivered: B` before the close, whose `closed` and `reopened` events predate `delivered: B`), that means an earlier run landed the reviewed tip and failed at delivery'
-hasc "a reopened task is one closed after its last delivered: note on the last review: note's tip" 'A task is **reopened** when its last `delivered:` note names the same tip as its last `review:` note and `bd -C <owner> history <task-id> --events` (newest first, every notes update carrying the whole notes so far; a `closed` event'"'"'s `New:` line is the close reason, `delivered: <pr url>`, not the notes) lists a `closed` or a `reopened` event above (later than) the lowest `updated` event whose New notes carry that `delivered:` line, the one whose Old notes lack it (step 5 closes it at delivery, and a branch update writes that line after the close, so only the `reopened` event is above it; plain `bd history` shows no notes and cannot order the two): it was delivered in full and wanted again for more work, so the run does not re-deliver the old tip and goes on to the unclaim and the Cut-off probe below, which a reopened task passes like any other'
+hasc "a reopened task is one closed after its last delivered: note on the last review: note's tip" 'A task is **reopened** when its last `delivered:` note names the same tip as its last `review:` note and `bd -C <owner> history <task-id> --events` (newest first, every notes update carrying the whole notes so far; a `closed` event'"'"'s `New:` line is the close reason, `delivered: <pr url>`, not the notes) lists a `closed` or a `reopened` event above (later than) the lowest `updated` event whose New notes carry that `delivered:` line, the one whose Old notes lack it (step 5 closes it at delivery, and a closed task'"'"'s branch update writes that line after the close, so only the `reopened` event is above it; plain `bd history` shows no notes and cannot order the two): it was delivered in full and wanted again for more work, so the run does not re-deliver the old tip and goes on to the unclaim and the Cut-off probe below, which a reopened task passes like any other'
 lacks "the ambiguous first-carry wording for the updated event" 'New notes first carry'
 hasc "the merge guard's open PR builds and delivers again" 'OPEN: the Merge guard'"'"'s outcome, and build and deliver again (steps 2 to 5 once more, on it)'
 lacks "a reopened task skipping the Cut-off probe" 'skips the Cut-off probe'
@@ -2646,7 +2646,7 @@ lacks "a human: or waiting: line in the report" '^ *(human|waiting): '
 # default branch into the task's branch and delivers the same PR again
 hasc "a closed task's open PR is read for a conflict" 'OPEN and conflicted: run the **branch update**'
 hasc "a closed task whose PR is not conflicted is finished" 'A closed task in any other state is finished'
-hasc "an open task whose delivery ended on a conflict enters the branch update" 'whose last `checks red:` note is `<tip SHA> merge conflict`'
+hasc "an open task whose delivery ended at the forge gate enters the branch update when its PR is conflicted" 'whose last `checks red:` note names `<branch>`'"'"'s tip, with or without `merge conflict`'
 update_heading="## Branch update"
 sec_has "$update_heading" "a reviewed update that was never delivered resumes at the fast-forward" 'starts at step 5 on that tip'
 sec_has "$update_heading" "the reviewed tip is noted before the fast-forward, so a cut-off between them resumes" 'noted before the merge below'
@@ -2663,6 +2663,8 @@ sec_has "$update_heading" "the merge reuses a worktree an earlier run left" 'a w
 sec_before "$update_heading" "a cut-off merge's files are staged before the stash, which git refuses over unmerged paths" '`git -C <worktree path> add -A`' '`git -C <worktree path> stash push -m "<task-id> cut-off merge"`'
 sec_before "$update_heading" "a cut-off merge is stashed before it is forgotten, or a cut-off between the two leaves edits no rerun clears" '`git -C <worktree path> stash push -m "<task-id> cut-off merge"`' '`git -C <worktree path> merge --quit`'
 hasc "the report names each stash a cut-off merge left" 'holding `<task-id> cut-off merge` goes on a `stash:` line'
+hasc "a reported stash is found by its message, since a later stash shifts its index" 'finds the stash by that message'
+sec_has "$update_heading" "a dirty worktree with no merge to clear ends the run on a failed: line" '`failed: <task-id> branch update: <worktree path> is dirty; stash or discard its edits`'
 sec_has "$update_heading" "an update already pushed merges again when its PR conflicts" 'starts at step 1 when the PR is conflicted and that tip is already pushed'
 sec_has "$update_heading" "a branch that holds the default branch already skips the merge" 'skip the rest of this step and go to step 2'
 sec_has "$update_heading" "the landing is a fast-forward to the reviewed tip" 'git -C <owner> merge --ff-only <tip SHA>'
@@ -2670,7 +2672,7 @@ sec_has "$update_heading" "the push is plain, with no force" '`git -C <owner> pu
 sec_has "$update_heading" "the forge gate reads the pushed tip" "the Delivery section's forge gate"
 sec_has "$update_heading" "new delivered: and pr: notes" 'a new `delivered:` note, then a new `pr:` note'
 sec_has "$update_heading" "a closed task stays closed" 'A closed task stays closed'
-sec_has "$update_heading" "a task its delivery left open closes at the redelivery" 'left open by a merge conflict closes here'
+sec_has "$update_heading" "a task its delivery left open closes at the redelivery" 'left open by a merge conflict or a red check closes here'
 # each step's number and name opens its line, so the order is the order of the lines
 update_prev=
 for update_step in Merge Check "Standards review" Fix-ups Fast-forward Push "Forge gate" Notes; do

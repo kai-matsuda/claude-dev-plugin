@@ -43,11 +43,12 @@ The session running this skill, or the subagent running it when spawned, is a **
      still `UNKNOWN` after the last read, or a branch-form `pr:` note): touch nothing (no
      worktree removed), run only step 6's stray scan and report from its notes.
 
-   **Delivery ended on a conflict.** This is an open task, not reopened (step 3),
-   whose last `checks red:` note is `<tip SHA> merge conflict`, naming `<branch>`'s tip. It
+   **Delivery ended at the forge gate.** This is an open task, not reopened (step 3),
+   whose last `checks red:` note names `<branch>`'s tip, with or without `merge conflict`
+   after it, since a PR whose checks went red may have conflicted afterwards. It
    passes the Merge guard below when it has a `pr:` note; a first delivery that ended there
    wrote none, so its PR is found by `<branch>` with step 5's reuse query, the Forge
-   decision made first. If that PR is open and its merge state, read as above, is still a
+   decision made first. If that PR is open and its merge state, read as above, is a
    conflict, run the branch update in place of steps 3 to 5. If that PR is open and not
    conflicted, and an update is left undelivered on a tip that is not yet `<branch>`'s, run
    the branch update from Where it starts: step 3 would send that tip to the Land script,
@@ -59,7 +60,7 @@ The session running this skill, or the subagent running it when spawned, is a **
 
    Apply the orchestration doc's Repo plumbing and Cut-off probe on `<branch>`, `<unit-id>` being `<task-id>`: its Gitignore commit; its Check target, resolved with the owner checkout on `<branch>`, whose refusal ends the run before the task orchestrator starts (the check command is `make check`); and its Forge decision, already made in step 1 when the merge guard ran.
 
-3. **Spawn the task orchestrator.** A task is **reopened** when its last `delivered:` note names the same tip as its last `review:` note and `bd -C <owner> history <task-id> --events` (newest first, every notes update carrying the whole notes so far; a `closed` event's `New:` line is the close reason, `delivered: <pr url>`, not the notes) lists a `closed` or a `reopened` event above (later than) the lowest `updated` event whose New notes carry that `delivered:` line, the one whose Old notes lack it (step 5 closes it at delivery, and a branch update writes that line after the close, so only the `reopened` event is above it; plain `bd history` shows no notes and cannot order the two): it was delivered in full and wanted again for more work, so the run does not re-deliver the old tip and goes on to the unclaim and the Cut-off probe below, which a reopened task passes like any other. When its last `review:` note names `<branch>`'s tip (`git -C <owner> rev-parse <branch>`), and the task is not reopened (its last `delivered:` note names another tip or none, or names that tip with no close or reopen after it: a run cut off between the `delivered:` and `pr:` notes, or between the `pr:` note and the close, as when a reopened task rebuilt to tip B is cut off after `delivered: B` before the close, whose `closed` and `reopened` events predate `delivered: B`), that means an earlier run landed the reviewed tip and failed at delivery: it first calls the Land script as step 4 does, with `<branch>` as `<task branch>`, the note's tip as `<tip SHA>` and `--ff-only`: that tip is already in `<branch>`, so the script runs its guards, merges nothing and reports `landed <sha>`, and a `refused: <reason>` ends the run with `failed: <task-id> <reason>`; it then goes straight to step 5. A task that is `in_progress` while no task orchestrator of this run holds it was claimed by a cut-off or failed run: `bd -C <owner> unclaim <task-id>` first; one bd refuses because another actor holds it is never forced, and ends the run with `failed: <task-id> claimed by <actor>`. Then probe for a failed run's commits as the orchestration doc's Cut-off probe says: a hit means its next spawn is a gate entry on the branch, worktree path and tip the probe found, a miss a claim entry. A gate entry re-enters at the gate on those commits with a fresh budget (`/dev:task-orchestrator`'s "Two entries"), so nothing built is thrown away.
+3. **Spawn the task orchestrator.** A task is **reopened** when its last `delivered:` note names the same tip as its last `review:` note and `bd -C <owner> history <task-id> --events` (newest first, every notes update carrying the whole notes so far; a `closed` event's `New:` line is the close reason, `delivered: <pr url>`, not the notes) lists a `closed` or a `reopened` event above (later than) the lowest `updated` event whose New notes carry that `delivered:` line, the one whose Old notes lack it (step 5 closes it at delivery, and a closed task's branch update writes that line after the close, so only the `reopened` event is above it; plain `bd history` shows no notes and cannot order the two): it was delivered in full and wanted again for more work, so the run does not re-deliver the old tip and goes on to the unclaim and the Cut-off probe below, which a reopened task passes like any other. When its last `review:` note names `<branch>`'s tip (`git -C <owner> rev-parse <branch>`), and the task is not reopened (its last `delivered:` note names another tip or none, or names that tip with no close or reopen after it: a run cut off between the `delivered:` and `pr:` notes, or between the `pr:` note and the close, as when a reopened task rebuilt to tip B is cut off after `delivered: B` before the close, whose `closed` and `reopened` events predate `delivered: B`), that means an earlier run landed the reviewed tip and failed at delivery: it first calls the Land script as step 4 does, with `<branch>` as `<task branch>`, the note's tip as `<tip SHA>` and `--ff-only`: that tip is already in `<branch>`, so the script runs its guards, merges nothing and reports `landed <sha>`, and a `refused: <reason>` ends the run with `failed: <task-id> <reason>`; it then goes straight to step 5. A task that is `in_progress` while no task orchestrator of this run holds it was claimed by a cut-off or failed run: `bd -C <owner> unclaim <task-id>` first; one bd refuses because another actor holds it is never forced, and ends the run with `failed: <task-id> claimed by <actor>`. Then probe for a failed run's commits as the orchestration doc's Cut-off probe says: a hit means its next spawn is a gate entry on the branch, worktree path and tip the probe found, a miss a claim entry. A gate entry re-enters at the gate on those commits with a fresh budget (`/dev:task-orchestrator`'s "Two entries"), so nothing built is thrown away.
 
    A branch holding default-branch commits `<branch>` lacks does not count as a hit: it is
    an unfinished branch update, which the Land script would refuse, reading those commits as
@@ -90,7 +91,8 @@ The session running this skill, or the subagent running it when spawned, is a **
 6. **Clean up and report.** Remove the landed task's worktree when it is merged into `<branch>` (`git -C <owner> merge-base --is-ancestor <task branch> <branch>` exits 0): `git -C <owner> worktree remove <worktree path>`, then `git -C <owner> worktree prune`, both with the sandbox disabled (the sandbox denies deletes under the git common directory's `worktrees/`). Leave every other worktree in place, an unmerged failed attempt's above all (the next run's gate entry), and name it on the `worktrees:` line. `<owner>` itself is never removed here: a spawned run's caller removes its owner worktree. The check records under `<owner>/.tmp/checks/` stay, after a delivery and after a `failed:` line alike. Name every path on a `??` line of `git -C <owner> status --porcelain --untracked-files=all` on a `stray:` line, and delete none.
    Each line of `git -C <owner> stash list`
    holding `<task-id> cut-off merge` goes on a `stash:` line: the edits a run found in a
-   cut-off merge, which it leaves for a person to apply or drop.
+   cut-off merge, which it leaves for a person to apply or drop. The person
+   finds the stash by that message, since a later stash shifts the `stash@{<n>}` in the line.
 
    Final report, one block:
 
@@ -236,6 +238,6 @@ is left. Every other update starts at step 1.
    merges again from step 1.
 8. **Notes.** Record the delivery as the Delivery section does:
    a new `delivered:` note, then a new `pr:` note naming the same PR. A task
-   left open by a merge conflict closes here, by step 5 of Steps (Close at delivery); a
-   closed one gets the two notes alone. Go to step 6 of Steps, the update's worktree being
-   the landed task's.
+   left open by a merge conflict or a red check closes here, by step 5 of Steps (Close at
+   delivery); a closed one gets the two notes alone. Go to step 6 of Steps, the update's
+   worktree being the landed task's.
