@@ -61,14 +61,16 @@ fx_build_fixture() { fx_cache_drop; "${repo_root:?}/scripts/fixture-workspace.sh
 # race on the same fixture; under .fixtures/, never $TMPDIR, because the sandbox scopes a
 # subagent's file edits to the session's working directories (chezmoi-66n, chezmoi-3ev). A caller that rebuilds its fixture builds it inside $scratch, so the
 # mktemp name is never free for another run to draw. The seed-then-assert tests (`fixture-phases.sh`'s
-# callers, test-fixture-triage.sh) keep their fixed per-case paths on purpose: seed and assert
-# are separate processes with a briefed skill run between them, and a person drives them one
-# at a time.
+# callers, test-fixture-triage.sh) keep their fixed per-case paths under .fixtures/ on purpose: seed
+# and assert are separate processes with a briefed skill run between them, which a person drives one
+# at a time. With FIXTURE_BASE set a seed goes to that directory instead, as make check's
+# test-fixture-brief-tree.sh seeds them, unattended.
 fx_scratch_dir() { # <name>
   mkdir -p "${repo_root:?}/.fixtures" && scratch=$(mktemp -d "$repo_root/.fixtures/$1.XXXXXX")
 }
 # The brief line for a live run whose agents load dev skills (dev-lr0h, INFRA-52): the Skill tool
-# loads the installed plugin's copy, not the tree under test. The line holds for an agent that
+# loads the installed plugin's copy, not the tree under test, unless the session runs under
+# claude --plugin-dir <tree under test>. The line holds for an agent that
 # follows it and passes it on; an agent that drops it loads the installed copy. Tested by
 # test-fixture-brief-tree.sh.
 fx_tree_line() { # <tree under test>

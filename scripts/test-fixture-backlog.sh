@@ -2,7 +2,8 @@
 # Test `/implement-backlog`, its plan (dev-o703.1.5) and its run (dev-o703.1.6), against the fixture
 # workspace's consumer repo.
 # The seam is a subagent run, which a script cannot spawn, so the test has steps (seed, then assert),
-# one fixture per case under `.fixtures/test-backlog-<case>`:
+# one fixture per case under `.fixtures/test-backlog-<case>` (under $FIXTURE_BASE when set, where make
+# check's test-fixture-brief-tree.sh seeds each case unattended):
 #   `scripts/test-fixture-backlog.sh seed <case>`     build the fixture, record its state, print the brief
 #   `scripts/test-fixture-backlog.sh assert <case>`   check the saved report and the state it left
 #   `scripts/test-fixture-backlog.sh`                 assert every case whose fixture is seeded and run
@@ -25,8 +26,8 @@
 # agent that session spawned to do it had one level too few when tried, and both tasks ended `failed: no
 # Agent tool` (dev-o703.1.6). The assert then fails: that says the case was carried out too deep, not
 # that the skill is wrong.
-# Both briefs carry fx_tree_line: the Skill tool loads the installed plugin's copy of a skill, so the
-# agents are told to follow this tree's instead. That the brief carries it is tested, in the ordinary
+# Both briefs carry fx_tree_line: unless the session runs under claude --plugin-dir <tree>, the Skill
+# tool loads the installed plugin's copy of a skill, so the agents are told to follow this tree's instead. That the brief carries it is tested, in the ordinary
 # checks, by test-fixture-brief-tree.sh; that an agent obeys it is for whoever drives the case to
 # check in the transcript.
 set -uo pipefail
