@@ -260,6 +260,11 @@ other joins them in this invocation.
      puts the sweep off until it has reported, as in **Cut off** below;
    - none, or one the user stopped: the task is spawned in substep 3, and
      `/dev:implement-task` picks up the commits the earlier run left.
+
+   With no `ListAgents` in the session, tell the three apart by this session's context:
+   the Agent calls it made with that `description`, and the last notification of each. The
+   stop sweep needs the list, so no cut-off agent is then resumed, here or in **Cut off**
+   below: its line is `failed: <id> cut off by <error>`.
 2. **Make the owner worktrees**, one per task to spawn, always at
    `<owner>/.worktrees/backlog-<id>` and on `feat/<id>`. First
    `git -C <owner> fetch origin`, run as the Forge decision says and skipped with no
@@ -284,11 +289,12 @@ other joins them in this invocation.
      `git -C <owner> worktree add --no-track -b feat/<id> <path> <base>`
 
    Every `worktree prune` and `worktree remove` of this skill runs with the sandbox
-   disabled, which denies deletes under the git common directory's `worktrees/`, and none
-   with `--force`. A task whose worktree git refuses to make or remove is not started: its
-   line is `failed: <id> <git's error>`. In a repo whose `.gitignore` lacks `/.worktrees/`,
-   `git status` lists that directory until a started task's PR, which adds the line, has
-   merged.
+   disabled, as the harness doc's Worktrees says, and none with `--force`. A task whose
+   worktree git refuses to make or remove is not started: its line is
+   `failed: <id> <git's error>`, and a worktree git refused to remove goes on a
+   `worktrees:` line too, with that error as the reason. In a repo whose `.gitignore`
+   lacks `/.worktrees/`, `git status` lists that directory until a started task's PR, which
+   adds the line, has merged.
 3. **Spawn** everything left to start:
    one agent per frontier task and per branch update, all in one message, with no cap,
    less those substep 1 settled: Agent calls with `subagent_type: "general-purpose"` (the
@@ -342,18 +348,23 @@ backlog run: <owner>
 
 PR: <id> <PR url>
 failed: <id> <reason>
+failed: <no Agent tool | fetch origin: <error>>
 split: <id> into <new-id> …
-waiting: <id> after <pred-id> <PR url>
+waiting: <id> after <pred-id> <PR url | not delivered>
 settle: <id> <PR url | no PR> holds <ids>
 merge next: <PR url> unblocks <ids>
 duplicate? <id> ~ <id>: <why>
 skipped: <id> <reason>
+checks: <id> <content>
+stray: <id> <content>
+stash: <id> <content>
 worktrees: <id> <path> <why it was kept>
 resume: /dev:implement-backlog <ids>
-ended: <end state>
+ended: <stall | human stop | what the person has to do>
 ```
 
 - With no forge, `PR:` names the branch and its tip, `PR: <id> feat/<id> <tip SHA>`.
+- A `failed:` line with no id is the whole invocation's: it spawned no task (step 6).
 - The `checks:`, `stray:` and `stash:` lines of a task's block are passed on as they are,
   the id ahead of the content, and its `worktrees:` lines join those above.
 - A predecessor whose PR was closed unmerged is on a `settle:` line: no merge will release
@@ -365,10 +376,11 @@ ended: <end state>
   `resume:` line. Typing it again loses nothing: each invocation reads the state from the
   beads, the branches and the PRs.
 
-The `ended:` line names the end state:
+The `ended:` line says how the invocation ended:
 
 - **Stall**, `ended: stall`: a task this invocation started failed, or could not be started,
   even when other tasks wait on merges.
 - **Human stop**, `ended: human stop`: none failed, and only merges are awaited.
-- Otherwise it says in a few words what the person has to do: settle a closed PR, or type
-  the `resume:` command for a split's new beads.
+- Otherwise, none failed but something besides merges is awaited. This ending is neither
+  state and has no name: the line says in a few words what the person has to do, settle a
+  closed PR or type the `resume:` command for a split's new beads.

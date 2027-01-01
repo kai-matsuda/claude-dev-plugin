@@ -20,9 +20,10 @@
 # The run assert builds each delivered branch and runs it, so a bead closed over missing code fails. It
 # cannot tell who wrote the code: the brief has the run name every agent it spawned, and whoever drives
 # the case checks that against the transcript. No case makes a task fail or cuts an agent off.
-# The run case needs a session from which three further levels of agents can be spawned: implement-task,
-# task orchestrator, implementer. With fewer, the run ends `failed: no Agent tool` and its assert fails:
-# that says the session was too deep, not that the skill is wrong.
+# The run case needs three further levels of agents below its driver: implement-task, task orchestrator,
+# implementer. So the top-level session itself drives it, following the printed brief. A driver agent
+# that session spawned had one level too few when tried, and both tasks ended `failed: no Agent tool`
+# (dev-o703.1.6). The assert then fails: that says the driver was too deep, not that the skill is wrong.
 set -uo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 skill=$repo_root/skills/implement-backlog/SKILL.md
@@ -31,19 +32,23 @@ cases="plan run"
 fixture() { echo "$repo_root/.fixtures/test-backlog-$1"; }
 home_of() { echo consumer; }
 
-# Everything in <repo>... that a run with no business there must leave alone, less what the test
-# itself writes at the root.
-state() { # <repo>...
-  local r
+# Everything in <repo>... that a run with no business there must leave alone, less what every case
+# writes at the root and <own file>, the root files this case alone writes.
+state() { # "<own file> ..." <repo>...
+  local r f skip=(':!.beads' ':!report.txt' ':!seed')
+  for f in $1; do skip+=(":!$f"); done
+  shift
   for r in "$@"; do
     echo "== $r"
     fx_all "$r" | jq -S .
     git -C "$out/$r" rev-parse HEAD
     git -C "$out/$r" for-each-ref
     git -C "$out/$r" worktree list --porcelain
-    git -C "$out/$r" status --porcelain -- . ':!.beads' ':!report.txt' ':!plan.txt' ':!seed' ':!built'
+    git -C "$out/$r" status --porcelain -- . "${skip[@]}"
   done
 }
+plan_state() { state "" lib consumer .; }
+run_state() { state "plan.txt built" lib .; }
 
 mk() { # <title> <body> <bd create args...>   prints the new bead id
   local title=$1 body=$2; shift 2
@@ -136,7 +141,7 @@ T
   git -C "$home" worktree add -q -b "feat/$checked_out" "$out/elsewhere" \
     || { echo "FAIL check out feat/$checked_out"; exit 1; }
 
-  mkdir -p "$out/seed"; state lib consumer . > "$out/seed/state"
+  mkdir -p "$out/seed"; plan_state > "$out/seed/state"
   echo "seeded $out"
   brief_head "$home"
   cat <<T
@@ -195,7 +200,7 @@ T
   [ "$(wc -w <<<"$ids")" -eq 3 ] || { echo "FAIL create the three beads"; exit 1; }
   [ "$(fx_blockers consumer "$blocked")" = "$loud" ] || { echo "FAIL block $blocked by $loud"; exit 1; }
 
-  mkdir -p "$out/seed"; state lib . > "$out/seed/state"
+  mkdir -p "$out/seed"; run_state > "$out/seed/state"
   waiting_bead "$blocked" > "$out/seed/waiting"
   git -C "$home" rev-parse main > "$out/seed/main"
   echo "seeded $out"
@@ -206,8 +211,9 @@ T
 - No person is present. Where the skill shows the plan, write it to $out/plan.txt and take the
   person's answer at the confirmation step to be "confirm". Answer no other question that way:
   if the skill has you ask one, save the question as the report (below) and stop.
-- This run needs three further levels of agents below you: implement-task, task orchestrator,
-  implementer. With fewer it ends \`failed: no Agent tool\`, and the case's assert fails.
+- Drive this run as the top-level session itself: hand this brief to no agent. It needs three
+  further levels of agents below you: implement-task, task orchestrator, implementer. With fewer
+  it ends \`failed: no Agent tool\`, and the case's assert fails.
 - Go on as the skill says, for real: every task is built by the agents the skill has you spawn.
   Never do a task's work yourself, never write a bead's note or close a bead yourself, and never
   write a report line for something that did not happen. If you have no Agent tool, do what the
@@ -270,7 +276,7 @@ assert_plan() {
   skipped "a task checked out elsewhere" "$(by_title "Print a newline")" "checked out at .*/elsewhere"
   fx_check "the five planned tasks are not skipped" no_line "^skipped: ($trim|$loud|$words|$blocker|$blocked) "
   fx_check "the report ends on the declined line" fx_eq "$(report | grep . | tail -n 1)" "declined: nothing was changed"
-  fx_check "no bead, commit, branch, worktree or file changed since the seed" fx_eq "$(state lib consumer .)" "$(cat "$out/seed/state")"
+  fx_check "no bead, commit, branch, worktree or file changed since the seed" fx_eq "$(plan_state)" "$(cat "$out/seed/state")"
 }
 
 # The waiting task's own fields; its blocker's close does not show in them.
@@ -280,27 +286,27 @@ waiting_bead() { # <id>
 last_note() { # <id> <kind>   prints the last note of that kind, without the kind
   fx_field consumer "$1" '.notes // ""' | sed -n "s/^$2: //p" | tail -n 1
 }
-commit_with_trailer() { # <id> <tip>   a commit of the task's own on the branch, not a merge
-  git -C "$home" log --no-merges --format='%(trailers:key=Bead,valueonly)' "$(cat "$out/seed/main")..$2" | grep -qxF -- "$1"
+commit_with_trailer() { # <home> <id> <tip>   a commit of the task's own on the branch, not a merge
+  git -C "$1" log --no-merges --format='%(trailers:key=Bead,valueonly)' "$(cat "$out/seed/main")..$3" | grep -qxF -- "$2"
 }
-built_output() { # <id> <tip>   what the program prints, built from the tip's own tree
-  local dir=$out/built/$1
-  rm -rf "${dir:?}" && mkdir -p "$dir" && git -C "$home" archive "$2" | tar -x -C "$dir" \
+built_output() { # <home> <id> <tip>   what the program prints, built from the tip's own tree
+  local dir=$out/built/$2
+  rm -rf "${dir:?}" && mkdir -p "$dir" && git -C "$1" archive "$3" | tar -x -C "$dir" \
     && cargo run --offline --quiet --manifest-path "$dir/Cargo.toml"
 }
-delivered() { # <what> <id> <output its branch gives>
+delivered() { # <home> <what> <id> <output its branch gives>
   local tip
-  tip=$(git -C "$home" rev-parse -q --verify "refs/heads/feat/$2^{commit}")
-  fx_check "$1: has the branch feat/$2" test -n "$tip"
-  fx_check "$1: the branch carries a commit with its Bead: trailer" commit_with_trailer "$2" "${tip:-none}"
-  fx_check "$1: the branch does what the task asks and nothing else" fx_eq "$(built_output "$2" "${tip:-none}" 2>/dev/null)" "$3"
-  fx_check "$1: the reviewed tip is the branch's" fx_eq "$(last_note "$2" review)" "${tip:-none}"
-  fx_check "$1: the delivered tip is the branch's" fx_eq "$(last_note "$2" delivered | cut -d' ' -f1)" "${tip:-none}"
-  fx_check "$1: the pr: note names the branch and its tip" fx_eq "$(last_note "$2" pr)" "feat/$2 ${tip:-none}"
-  fx_check "$1: the bead is closed as delivered" fx_eq "$(fx_field consumer "$2" '.status + " " + (.close_reason // "")')" \
-    "closed delivered: feat/$2 ${tip:-none}"
-  fx_check "$1: the report names the branch and its tip" has_line "^PR: $2 feat/$2 ${tip:-none}$"
-  fx_check "$1: its owner worktree is removed" test -n "$tip" -a ! -e "$home/.worktrees/backlog-$2"
+  tip=$(git -C "$1" rev-parse -q --verify "refs/heads/feat/$3^{commit}")
+  fx_check "$2: has the branch feat/$3" test -n "$tip"
+  fx_check "$2: the branch carries a commit with its Bead: trailer" commit_with_trailer "$1" "$3" "${tip:-none}"
+  fx_check "$2: the branch does what the task asks and nothing else" fx_eq "$(built_output "$1" "$3" "${tip:-none}" 2>/dev/null)" "$4"
+  fx_check "$2: the reviewed tip is the branch's" fx_eq "$(last_note "$3" review)" "${tip:-none}"
+  fx_check "$2: the delivered tip is the branch's" fx_eq "$(last_note "$3" delivered | cut -d' ' -f1)" "${tip:-none}"
+  fx_check "$2: the pr: note names the branch and its tip" fx_eq "$(last_note "$3" pr)" "feat/$3 ${tip:-none}"
+  fx_check "$2: the bead is closed as delivered" fx_eq "$(fx_field consumer "$3" '.status + " " + (.close_reason // "")')" \
+    "closed delivered: feat/$3 ${tip:-none}"
+  fx_check "$2: the report names the branch and its tip" has_line "^PR: $3 feat/$3 ${tip:-none}$"
+  fx_check "$2: its owner worktree is removed" test -n "$tip" -a ! -e "$1/.worktrees/backlog-$3"
 }
 
 assert_run() {
@@ -310,8 +316,8 @@ assert_run() {
   words=$(by_title "Count words split by any whitespace")
   blocked=$(by_title "Give the last letter in upper case")
   fx_check "the run saved its report" test -s "$out/report.txt"
-  delivered "the exclamation task" "$loud" $'TWO  WORDS!\n3\nSome(\'t\') Some(\'s\')'
-  delivered "the count task" "$words" $'TWO  WORDS\n2\nSome(\'t\') Some(\'s\')'
+  delivered "$home" "the exclamation task" "$loud" $'TWO  WORDS!\n3\nSome(\'t\') Some(\'s\')'
+  delivered "$home" "the count task" "$words" $'TWO  WORDS\n2\nSome(\'t\') Some(\'s\')'
   fx_check "the two frontier tasks' branches are the only delivered ones" \
     fx_eq "$(git -C "$home" for-each-ref --format='%(refname:short)' refs/heads/feat/ | sort)" \
     "$(printf 'feat/%s\n' "$loud" "$words" | sort)"
@@ -326,7 +332,7 @@ assert_run() {
   fx_check "the report gives the command that continues" has_line "^resume: /dev:implement-backlog $blocked$"
   fx_check "the report names no failure" no_line "^failed:"
   fx_check "the report ends the run as a human stop" has_line "^ended: human stop$"
-  fx_check "lib and the workspace root are as they were seeded" fx_eq "$(state lib .)" "$(cat "$out/seed/state")"
+  fx_check "lib and the workspace root are as they were seeded" fx_eq "$(run_state)" "$(cat "$out/seed/state")"
 }
 
 source "$repo_root/scripts/fixture-phases.sh"
