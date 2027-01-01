@@ -231,7 +231,7 @@ A standalone task that was delivered in full and then wanted again for more work
 `delivered:` note names the same tip as its last `review:` note, and `bd -C <owner> history
 <task-id> --events` (newest first, so "above" reads as "later than") lists a `closed` or a
 `reopened` event above the lowest `updated` event whose New notes
-carry that `delivered:` line (on bd 1.3.1, `bd reopen` and a `bd update --status open` on a
+carry that `delivered:` line (on bd 1.5.1, `bd reopen` and a `bd update --status open` on a
 closed task both write a `reopened` event). `/dev:implement-task` builds it again through a
 task orchestrator (the Cut-off probe picks the entry) instead of delivering the old tip; a
 task cut off before its close is not reopened and, when its last `review:` note names the
