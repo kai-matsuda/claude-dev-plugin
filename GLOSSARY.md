@@ -411,6 +411,20 @@ branch, worktree path and tip its brief names, with a fresh budget and no implem
 build; after a red on a resolved tree, the brief also carries that red record's log.
 _Avoid_: re-entry, resume entry
 
+**Backlog orchestrator**:
+The session that runs `/dev:implement-backlog`: it computes the backlog's task graph, shows
+the plan for the person to confirm, and starts one `/dev:implement-task` per task of the
+backlog frontier. It schedules and does not gate: it has no tier, no unit bead, no review
+and no state of its own, so a cut-off one is replaced by typing the command again, which
+reads each task's state from its bead.
+_Avoid_: batch orchestrator, scheduler, dispatcher
+
+**Prediction agent**:
+A subagent the backlog orchestrator spawns to predict one candidate's write set. It returns
+the write set lines and one line of confidence, and its brief has it change nothing. A
+candidate with an open PR gets none: its PR's diff is read instead.
+_Avoid_: predictor, prediction subagent
+
 **Implementer**:
 The one agent kind that edits files: it builds a task, fixes a failed check or a review
 finding by pointer brief, or resolves a merge conflict, always fresh and in the unit's
@@ -553,6 +567,17 @@ region changed by both, the same point added to by both, or an addition next to 
 the other changes. The higher-priority task goes first. It is a prediction, not a merge
 conflict.
 _Avoid_: conflict edge
+
+**Suspected duplicate**:
+One of two tasks in the backlog's plan that seem to ask for the same change. The plan flags
+the pair and keeps both on one chain, by an overlap edge, unless both have an open PR or the
+person overrides the edge; which one stands is the person's decision.
+_Avoid_: possible duplicate, likely duplicate
+
+**Resume**:
+A candidate of the backlog's plan whose bead is already `in_progress`, so starting it carries
+on a task claimed earlier. Only the noun has this sense: the verb is also used of a cut-off
+story orchestrator (Cut-off) and of a feature after a human stop (Human stop).
 
 **Frontier**:
 The tasks of a task graph that are workable now, every predecessor done. How an

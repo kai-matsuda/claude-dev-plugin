@@ -104,6 +104,13 @@ expect "every overlapping place has its own edge line" 0 \
   "edge: t-1 -> t-2 overlap a.md A" "edge: t-1 -> t-2 overlap b.md B" \
   "frontier: t-1" "waiting: t-2 after t-1 -"
 
+plan "${good[@]}" "write t-1 duplicate? t-1~t-2" "task t-2 1 open none" "write t-2 b.md B" \
+  "write t-2 duplicate? t-1~t-2" "task t-3 1 open none" "write t-3 c.md C" \
+  "write t-3 duplicate? t-3~t-4" "task t-4 1 open none" "write t-4 d.md D" "write t-4 duplicate? t-3~t-4"
+expect "each suspected duplicate pair, its real places apart, is one chain of its own" 0 \
+  "edge: t-1 -> t-2 overlap duplicate? t-1~t-2" "edge: t-3 -> t-4 overlap duplicate? t-3~t-4" \
+  "frontier: t-1" "frontier: t-3" "waiting: t-2 after t-1 -" "waiting: t-4 after t-3 -"
+
 plan "task t-1 2 open none" "write t-1 a.md A" "task t-2 1 open none" "write t-2 a.md A"
 expect "the higher priority goes first" 0 \
   "edge: t-2 -> t-1 overlap a.md A" "frontier: t-2" "waiting: t-1 after t-2 -"
@@ -168,6 +175,19 @@ expect "merge next keeps a PR behind its native predecessor's PR" 0 \
   "edge: t-1 -> t-2 native" "edge: t-2 -> t-3 overlap b.md B" "waiting: t-3 after t-2 https://f/2" \
   "merge next: https://f/1 unblocks none" "merge next: https://f/2 unblocks t-3"
 
+# --- an overlap edge the person overrode ---
+
+same=("${good[@]}" "task t-2 1 open none" "write t-2 a.md A")
+plan "${same[@]}" "task t-3 1 open none" "write t-3 a.md A" "override t-2 t-1"
+expect "an override removes one pair's overlap edge, named in either order, and no other" 0 \
+  "edge: t-1 -> t-3 overlap a.md A" "edge: t-2 -> t-3 overlap a.md A" "frontier: t-1" "frontier: t-2" \
+  "waiting: t-3 after t-1 -" "waiting: t-3 after t-2 -"
+plan "${good[@]}" "pr https://f/1 open" "write https://f/1 a.md A" "override https://f/1 t-1"
+expect "an override reaches an open PR of no listed task" 0 "frontier: t-1"
+plan "${same[@]}" "edge t-1 t-2" "override t-1 t-2"
+expect "an override leaves the native edge" 0 \
+  "edge: t-1 -> t-2 native" "frontier: t-1" "waiting: t-2 after t-1 -"
+
 # --- a cycle among native edges ---
 
 plan "${good[@]}" "task t-2 1 open none" "write t-2 b.md B" "task t-3 1 open none" "write t-3 c.md C" \
@@ -209,6 +229,8 @@ refuses "bad pr record state" "line 3: bad pr state 'merged'" "${good[@]}" "pr h
 refuses "an edge from an unknown task" "line 3: unknown task 't-9'" "${good[@]}" "edge t-9 t-1"
 refuses "an edge to an unknown task" "line 3: unknown task 't-9'" "${good[@]}" "edge t-1 t-9"
 refuses "an edge with a missing end" "line 3: usage: edge <predecessor id> <successor id>" "${good[@]}" "edge t-1"
+refuses "an override of one task" "line 3: usage: override <id or PR url> <id or PR url>" "${good[@]}" "override t-1"
+refuses "an override of nothing known" "line 3: unknown task or PR 't-9'" "${good[@]}" "override t-1 t-9"
 refuses "a write set of nothing known" "line 3: unknown task or PR 't-9'" "${good[@]}" "write t-9 a.md A"
 refuses "a write set line with no region" "line 3: usage: write <id or PR url> <file> <region>" "${good[@]}" "write t-1 a.md"
 refuses "an addition after nothing" "line 3: 'after' names no region" "${good[@]}" "write t-1 a.md after"
