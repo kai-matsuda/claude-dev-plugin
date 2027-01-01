@@ -543,11 +543,12 @@ the tasks of one story that `bd ready --parent <story-id>` lists and that carry
 `ready-for-agent` (`bd ready` lists a `ready-for-human` or `needs-triage` child all the
 same), and none at all while the story has an open text blocker
 (`references/orchestration.md`, "Frontier"). The **backlog frontier**: the tasks of the
-backlog's task graph whose every predecessor's PR has merged. A task whose orchestrator
-ended without closing it is unclaimed by the story orchestrator before its next frontier
-read, since a claim outlives its orchestrator and hides the task from `bd ready`; a task
-that failed twice in a run is off that run's frontier though `bd ready` lists it. (The
-grilling skill uses the same word for askable questions; in this repo it means tasks.)
+backlog's task graph whose every predecessor's PR has merged, less any whose own PR was
+closed unmerged. A task whose orchestrator ended without closing it is unclaimed by the
+story orchestrator before its next frontier read, since a claim outlives its orchestrator
+and hides the task from `bd ready`; a task that failed twice in a run is off that run's
+frontier though `bd ready` lists it. (The grilling skill uses the same word for askable
+questions; in this repo it means tasks.)
 _Avoid_: ready list, todo, backlog
 
 **Invocation**:

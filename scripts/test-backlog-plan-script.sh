@@ -56,6 +56,19 @@ plan "other t-1 1 closed none" "task t-2 1 open none" "write t-2 b.md B" "edge t
 expect "a closed predecessor with no PR is not done and is named" 0 \
   "edge: t-1 -> t-2 native" "waiting: t-2 after t-1 -" "settle: t-1 - holds t-2"
 
+plan "task t-1 1 open closed https://f/1" "write t-1 a.md A" "task t-2 1 open none" "write t-2 b.md B"
+expect "a candidate whose own PR was closed unmerged is settled, not started" 0 \
+  "frontier: t-2" "settle: t-1 https://f/1 holds none"
+
+plan "task t-1 1 in_progress closed https://f/1" "write t-1 a.md A" "task t-2 1 open none" "write t-2 a.md A"
+expect "a candidate whose own PR was closed unmerged still holds its successors" 0 \
+  "edge: t-1 -> t-2 overlap a.md A" "waiting: t-2 after t-1 https://f/1" "settle: t-1 https://f/1 holds t-2"
+
+plan "other t-1 1 closed open https://f/1" "write t-1 a.md A" "task t-2 1 open closed https://f/2" "write t-2 b.md B" "edge t-1 t-2"
+expect "no merge unblocks a candidate whose own PR was closed unmerged" 0 \
+  "edge: t-1 -> t-2 native" "waiting: t-2 after t-1 https://f/1" "settle: t-2 https://f/2 holds none" \
+  "merge next: https://f/1 unblocks none"
+
 # --- overlap edges ---
 
 # overlaps <case> <t-1's write set line> <t-2's> <the place behind the edge>

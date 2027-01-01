@@ -9,7 +9,8 @@
 #                                     predecessor, or a delivered task whose PR is open
 #   pr <PR url> <pr state>            an open PR of no listed task; state open or conflicted
 #   edge <predecessor id> <successor id>   a native blocking edge between two listed tasks
-#   write <id or PR url> <write set line>  one line of its write set; for an open PR, of its diff
+#   write <id or PR url> <write set line>  one line of its write set; for an open PR, of its diff. The
+#                                     PR of a listed task goes by the task id; only a pr record by its url
 # <priority> is 0 (highest) to 4; <status> is open, in_progress or closed; <pr state> is none, open,
 # conflicted, merged or closed (closed unmerged). The url is given for open, conflicted and closed,
 # optional for merged, absent for none. merged is the caller's reading of the merge guard, so a repo
@@ -38,15 +39,22 @@
 #   edge: <id> -> <id> overlap <file> <region>   one line per overlapping place, as the write set
 #                                     line that explains it (the insertion, "new" or * when there is one);
 #                                     edges from or to a merged task are not printed
-#   frontier: <id>                    a candidate to start or resume, every predecessor merged; or
-#   branch update: <id>               a candidate whose PR is conflicted
+#   frontier: <id>                    a candidate to start or resume, every predecessor merged and its own
+#                                     PR not closed unmerged; or
+#   branch update: <id>               a candidate whose PR is conflicted. Any other conflicted PR that
+#                                     holds a candidate needs one too, but shows only in waiting: lines,
+#                                     which do not say it is conflicted
 #   waiting: <id> after <predecessor> <PR url>   one line per unmerged predecessor; url - when it has none
-#   settle: <id> <PR url> holds <id>...   a predecessor no merge will release, for the person to settle:
-#                                     its PR was closed unmerged, or it is closed with no PR (url -)
+#   settle: <id> <PR url> holds <id>...   a task for the person to settle, since no merge will: a
+#                                     predecessor whose PR was closed unmerged or that is closed with no PR
+#                                     (url -), or a candidate not closed whose own PR was closed unmerged,
+#                                     also when it holds none
 #   merge next: <PR url> unblocks <id>...   an open PR that holds a waiting task, or precedes one that does.
 #                                     The ids are the tasks that merging it alone puts on the frontier, none
-#                                     when there are none. Most ids first, then most tasks held, but never
-#                                     ahead of a listed predecessor. A conflicted PR is left out
+#                                     when there are none: PRs that free a task only together each leave it
+#                                     out, and its waiting: lines name them all. Most ids first, then most
+#                                     tasks held, but never ahead of a listed predecessor. A conflicted PR
+#                                     is left out
 # A PR of no listed task stands as its url wherever <id> or <predecessor> is a graph node.
 # Exit 0 with the plan; exit 1 with only
 #   cycle: <id> -> ... -> <id>        native edges that form a cycle, every task on one named
@@ -88,6 +96,8 @@ function merged(id) { return prstate[id] == "merged" }
 function to_start(id) {
   return kind[id] == "task" && !merged(id) && (status[id] != "closed" || prstate[id] == "conflicted")
 }
+# abandoned: a candidate not closed whose own PR was closed unmerged; /dev:implement-task refuses it
+function abandoned(id) { return to_start(id) && prstate[id] == "closed" }
 function shown_url(id) { return url[id] == "" ? "-" : url[id] }
 
 # overlap: the place behind the overlap of write set line i of a and line j of b, or ""
@@ -233,14 +243,15 @@ END {
       held_by[a]++; holds[a] = holds[a] " " b
       waiting[++waits] = "waiting: " b " after " a " " shown_url(a)
     }
+    if (abandoned(b)) continue
     if (unmerged == 1) { released[last]++; releases[last] = releases[last] " " b }
     if (!unmerged) print (prstate[b] == "conflicted" ? "branch update: " : "frontier: ") b
   }
   for (i = 1; i <= waits; i++) print waiting[i]
   for (i = 1; i <= n; i++) {
     a = node[i]
-    if (held_by[a] && (prstate[a] == "closed" || (status[a] == "closed" && prstate[a] == "none")))
-      print "settle: " a " " shown_url(a) " holds" holds[a]
+    if (abandoned(a) || (held_by[a] && (prstate[a] == "closed" || (status[a] == "closed" && prstate[a] == "none"))))
+      print "settle: " a " " shown_url(a) " holds" (held_by[a] ? holds[a] : " none")
   }
 
   do {
