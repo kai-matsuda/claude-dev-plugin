@@ -59,13 +59,22 @@ fx_build_fixture() { fx_cache_drop; "${repo_root:?}/scripts/fixture-workspace.sh
 # Scratch dir for one self-contained run, $repo_root/.fixtures/<name>.XXXXXX in $scratch, removed
 # by the lib's EXIT trap: one per run, so concurrent runs (parallel review subagents) do not
 # race on the same fixture; under .fixtures/, never $TMPDIR, because the sandbox scopes a
-# subagent's file edits to the session's working directories (chezmoi-66n, chezmoi-3ev). A caller that rebuilds its fixture builds it inside $scratch, so the
-# mktemp name is never free for another run to draw. The seed-then-assert tests (`fixture-phases.sh`'s
-# callers, test-fixture-triage.sh) keep their fixed per-case paths on purpose: seed and assert
-# are separate processes with a briefed skill run between them, and a person drives them one
-# at a time.
+# subagent's file edits to the session's working directories (chezmoi-66n, chezmoi-3ev). A caller
+# that rebuilds its fixture builds it inside $scratch, so the mktemp name is never free for another
+# run to draw. The seed-then-assert tests (`fixture-phases.sh`'s callers, test-fixture-triage.sh)
+# keep their fixed per-case paths under .fixtures/ on purpose: seed and assert are separate
+# processes with a briefed skill run between them, which a person drives one at a time.
+# test-fixture-backlog.sh alone reads FIXTURE_BASE and seeds there instead, as make check's
+# test-fixture-brief-tree.sh runs it, unattended.
 fx_scratch_dir() { # <name>
   mkdir -p "${repo_root:?}/.fixtures" && scratch=$(mktemp -d "$repo_root/.fixtures/$1.XXXXXX")
+}
+# The brief line for a live run whose agents load dev skills (dev-lr0h, INFRA-52): unless the session
+# runs under claude --plugin-dir $repo_root, the Skill tool loads the installed plugin's copy, not
+# this tree's. An agent that drops the line loads the installed copy. Tested by
+# test-fixture-brief-tree.sh.
+fx_tree_line() {
+  echo "- You and every agent you spawn follow the skill text in $repo_root/skills/<name>/SKILL.md wherever the Skill tool loads a copy from outside $repo_root (the installed plugin): read that file in full and follow it instead. Add this same line to the brief of each agent you spawn."
 }
 # bd init walks up to the enclosing checkout and would sync with its origin.
 # A git trace catches that even when the remote answers, and the check runs before the build's
