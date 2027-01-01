@@ -1906,6 +1906,11 @@ f=$gate_f
 if doc 6 "/triage" "$skills/triage/SKILL.md"; then
 hasc "/triage cites the tracker doc's \"Has a database\" rule" "$pin_cite_has_a_database_rule"
 hasc "/triage hands a standalone task to implement-task" "$pin_implement_task_id in the owner repo"
+# two or more ready-for-agent tasks routed to one repo name the backlog command, typed there; a
+# ready-for-human task does not count (dev-wqb5)
+hasc "/triage names implement-backlog for two or more ready-for-agent tasks routed to one repo" 'two or more `ready-for-agent` tasks to the same repo, type `/dev:implement-backlog` in that'
+hasc "/triage says the backlog runs the routed tasks from one confirmed plan" 'which plans them together from one confirmed plan'
+hasc "/triage keeps ready-for-human tasks out of the backlog count" '`ready-for-human` tasks do'
 # the bead it routes is a task, and its body follows the issue template /dev:story-to-tasks
 # holds, not the retired to-tickets one (dev-b8d.1 story review 1)
 hasc "/triage creates a standalone task" 'a standalone task (`--type task`'

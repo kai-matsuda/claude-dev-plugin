@@ -110,5 +110,7 @@ One line per inbox bead handled:
 `<inbox id> → <repo> <new id> complexity:<complexity> <ready label>` · or `wontfix` · or
 `needs-info`
 
-Then what to type next: `/dev:implement-task <id>` in the owner repo, or `bd -C <repo> ready` to
-see it on that repo's frontier.
+Then what to type next: `/dev:implement-task <id>` in the owner repo. When this run routed
+two or more `ready-for-agent` tasks to the same repo, type `/dev:implement-backlog` in that
+repo, which plans them together from one confirmed plan (`ready-for-human` tasks do
+not count); or `bd -C <repo> ready` to see it on that repo's frontier.
