@@ -348,9 +348,8 @@ Before the report, carry out the owed runs. This session is the top-level sessio
 carries out every unsettled owed run (the orchestration doc's Owed run) of the tasks of
 the plan: those a spawned task's block reports, and those it reads from the notes of a
 task an earlier invocation delivered, a task this one spawned nothing for included. The
-`assert` note settles the run, so a rerun no longer lists it, and a run left unsettled
-(a fail, or a session cut off) is carried out again by the next invocation. A run that
-fails is also a `failed:` line, and the invocation ends as a stall.
+`assert` note settles the run, so a later read no longer lists it. A run that fails is
+also a `failed:` line, and the invocation ends as a stall.
 
 Run the plan script once more on the records already held, changed only by what the reports
 say: a delivered task is `closed` and its PR `open`, under the url of its report (the branch
@@ -383,7 +382,10 @@ ended: <stall | human stop | what the person has to do>
 - A `failed:` line with no id is the whole invocation's: it spawned no task (step 6).
 - The `checks:`, `stray:` and `stash:` lines of a task's block are passed on as they are,
   the id ahead of the content, and its `worktrees:` lines join those above. Its `owed:`
-  lines are passed on as they are, with the state this session left.
+  lines are passed on as they are, with the state this session left. A run left `owed` or
+  `fail` is not on `resume:` and is not carried out by a bare rerun, which skips a closed
+  task: the person types `/dev:implement-task <id>` for it (the orchestration doc's Owed
+  run).
 - A predecessor whose PR was closed unmerged is on a `settle:` line: no merge will release
   its successors, so the person reopens the PR or changes the beads.
 - `resume:` is the exact command that continues: the ids of every planned task not
@@ -396,7 +398,8 @@ ended: <stall | human stop | what the person has to do>
 The `ended:` line says how the invocation ended:
 
 - **Stall**, `ended: stall`: a task this invocation started failed, or could not be started,
-  or an owed run it carried out failed, even when other tasks wait on merges.
+  or an owed run it carried out failed or stayed `owed`,
+  even when other tasks wait on merges.
 - **Human stop**, `ended: human stop`: none failed, and only merges are awaited.
 - Otherwise, none failed but something besides merges is awaited. This ending is neither
   state and has no name: the line says in a few words what the person has to do, settle a

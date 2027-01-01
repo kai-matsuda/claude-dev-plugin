@@ -282,9 +282,9 @@ _Avoid_: pre-flight, verification step
 **Fixture case**:
 A case in a fixture test (a `scripts/test-fixture-*.sh` that ends in `run_phases`),
 whose seam is a live subagent run: `seed <case>`, the skill run, then `assert <case>`. The
-check command skips one that was never run, so the task gate runs every case the task's diff adds or
-changes that is not an **Owed run**, and a new or changed case with no assert record is a blocking
-finding unless it is owed.
+check command skips one that was never run, so the task gate runs every case the task's
+diff adds or changes that is not an **Owed run**, and a new or changed case with no assert
+record is a blocking finding unless it is owed.
 _Avoid_: fixture test case, live case
 
 **Assert record**:
@@ -741,7 +741,8 @@ _Avoid_: phase
 A stage that works the whole feature across its owner repos: the story cut, the task cut
 and the `/dev:implement-spec` epic orchestrator. It writes to an owner repo only through that repo's beads
 database; files, `.gitignore` entries and commits there are the story orchestrator's (ADR 0010),
-except the detached worktree of an **Owed run**, which holds no commit and is removed after.
+except the detached worktree `owed-<task-id>` of an **Owed run**, which holds no commit and
+is removed after, and the run's assert record and note.
 _Avoid_: feature-level skill
 
 **Dev plugin**:

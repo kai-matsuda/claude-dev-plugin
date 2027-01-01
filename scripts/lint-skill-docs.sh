@@ -1385,9 +1385,13 @@ hasc "an epic-level stage's beads-only rule excepts an owed run's worktree" 'owe
 hasc "each tier repeats an owed run on an owed: line" 'It repeats each on an `owed:` line of its report block'
 hasc "the top-level session carries out each owed run" 'The top-level session carries out each one, after the delivery and before it reports the'
 hasc "a spawned run leaves the state owed" 'cannot, nor can a top-level session with no Agent tool: the state stays `owed`'
-hasc "an owed run is carried out in a worktree detached at the delivered tip" 'else in a worktree detached at that tip, `git -C <owner> worktree add'
+hasc "an owed run runs at the delivered branch's tip as it stands" 'The run is at the tip of the delivered branch as it stands when the run starts'
+hasc "an owed run is always in the detached owed-<task-id> worktree, never the owner checkout" 'The run is always in a worktree detached at that tip, in every session and never in the'
+hasc "a leftover owed worktree is removed first and shared by the task's cases" 'One already there, a cut-off run'"'"'s, is removed first; the task'"'"'s owed cases share it'
+hasc "a standalone task's unsettled owed run is carried out by a typed implement-task" 'A standalone task'"'"'s run left `owed` or `fail` is carried out by the typed'
+hasc "a bare backlog rerun does not carry out an owed run" 'A bare `/dev:implement-backlog` rerun does not: it skips a closed'
 hasc "an owed run keeps its assert output" 'keeps the output as `<owner>/.tmp/checks/<tree>/assert-<script>-<case>`'
-hasc "an owed run is the exception to ADR 0010 and ADR 0019" "exception to the epic-level stages' beads-only rule (ADR 0010) and to the backlog"
+hasc "an owed run is the exception to ADR 0010 and ADR 0019" "epic-level stages' beads-only rule (ADR 0010) and to the backlog session's no-bead-write"
 hasc "a failed owed run is a failed: line" 'A `fail` is also a `failed:` line, `failed: <task-id> owed <script>:<case>: assert'
 hasc "the PR body's Owed runs line is not edited after the run" 'before the run and not edited after it: the note and the report carry the result'
 line_has '^3\. \*\*PR body\.\*\*' "the PR body lists each unsettled owed run, so a delivery does not hide it" 'an **Owed runs** line for each unsettled owed run of the delivered tasks'
@@ -2625,6 +2629,7 @@ hasc "implement-task reads the owed cases off the reviewed: line" 'a trailing ` 
 hasc "implement-task carries out or reports the owed runs after its delivery" '**Owed runs.** A delivered task, and a finished one a rerun finds, may owe runs'
 hasc "a finished task runs the owed runs and the stray scan only" 'run only step 5'"'"'s **Owed runs** and step 6'"'"'s stray scan'
 hasc "a branch update that delivers runs the owed runs" 'A branch update that delivers runs step 5'"'"'s **Owed runs** after its'
+hasc "the branch update's last step goes through the owed runs" 'Go to step 5'"'"'s **Owed runs** of'
 hasc "implement-task report has an owed: line" 'owed:    <task-id> <script>:<case> <branch> <tip SHA> <owed | pass | fail>'
 opening_has "the frontmatter names a standalone task" 'Implement one standalone task bead'
 hasc "report template's failed: line names a merge conflict" 'or merge conflict <PR URL>'
@@ -3399,12 +3404,14 @@ fi
 
 # ---- 20. `/implement-backlog`: refusals, skipped: lines, plan, confirmation (dev-o703.1.5) and run ----
 if doc 20 "/implement-backlog" "$skills/implement-backlog/SKILL.md"; then
-# the backlog session carries out owed runs itself, with no assert note (dev-hscs)
+# the backlog session carries out owed runs itself and notes the assert (dev-hscs); a run it
+# leaves unsettled goes to the typed /dev:implement-task, not to a rerun
 hasc "the backlog session carries out the owed runs before its report" 'Before the report, carry out the owed runs. This session is the top-level session, so it'
 hasc "the backlog session carries out the unsettled owed runs of earlier invocations' tasks too" 'task an earlier invocation delivered, a task this one spawned nothing for included'
 hasc "the backlog no-bead-write rule excepts the owed run" 'runs of step 7, whose worktree and `assert` note are the exception (the orchestration'
 hasc "the backlog report has an owed: line" 'owed: <id> <script>:<case> <branch> <tip SHA> <owed | pass | fail>'
-hasc "a failed owed run stalls the backlog invocation" 'or an owed run it carried out failed'
+hasc "a failed or unsettled owed run stalls the backlog invocation" 'or an owed run it carried out failed or stayed `owed`,'
+hasc "the backlog names the typed implement-task for an unsettled owed run" 'task: the person types `/dev:implement-task <id>` for it (the orchestration doc'"'"'s Owed'
 hasc "only a person starts the backlog" "$pin_frontmatter_disable_model_invocation"
 hasc "the backlog takes the session mode from the one test" "$pin_cite_one_test"
 hasc "the backlog refuses a workspace session" '`refused: <home> is a workspace; type /dev:implement-backlog in the repo you want`'

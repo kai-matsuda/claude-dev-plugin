@@ -122,7 +122,7 @@ The session running this skill, or the subagent running it when spawned, is a **
    resume:  /dev:implement-task <task-id>
    ```
 
-   A run that did not deliver has no `PR:` line. The `failed:`, `checks:`, `split:`, `owed:`, `worktrees:`, `stray:` and `stash:` lines appear only with content (a `fail` state also gives `failed: <task-id> owed <script>:<case>: assert failed`); the `resume:` line always appears, naming the first new bead after a split. A spawned run ends with the same block, read by its caller. When `resume:` names `<task-id>` and the task is not delivered, typing it in the repo would stop at step 2's switch while the owner worktree holds `<branch>` (git refuses to switch to a branch another worktree has checked out), so the caller spawns again with the same brief. After a split, `resume:` names the first new bead, which no worktree holds on `feat/<new-id>`: it is typed in the repo, or spawned with a brief naming an owner worktree of its own. A delivered task needs no spawn: a rerun reports it from its notes, unless its open PR is conflicted or a branch update is left undelivered (next paragraph). A `merge state unknown` line is the exception, answered as step 1 says.
+   A run that did not deliver has no `PR:` line. The `failed:`, `checks:`, `split:`, `owed:`, `worktrees:`, `stray:` and `stash:` lines appear only with content (a `fail` state also gives the `failed:` line of the orchestration doc's Owed run); the `resume:` line always appears, naming the first new bead after a split. A spawned run ends with the same block, read by its caller. When `resume:` names `<task-id>` and the task is not delivered, typing it in the repo would stop at step 2's switch while the owner worktree holds `<branch>` (git refuses to switch to a branch another worktree has checked out), so the caller spawns again with the same brief. After a split, `resume:` names the first new bead, which no worktree holds on `feat/<new-id>`: it is typed in the repo, or spawned with a brief naming an owner worktree of its own. A delivered task needs no spawn: a rerun reports it from its notes, unless its open PR is conflicted or a branch update is left undelivered (next paragraph). A `merge state unknown` line is the exception, answered as step 1 says.
 
    A delivered task whose open PR has since conflicted, or whose branch update is left
    undelivered, gets the update from either form: typed in the repo when no other worktree
@@ -249,5 +249,5 @@ is left. Every other update starts at step 1.
 8. **Notes.** Record the delivery as the Delivery section does:
    a new `delivered:` note, then a new `pr:` note naming the same PR. A task
    left open by a merge conflict or a red check closes here, by step 5 of Steps (Close at
-   delivery); a closed one gets the two notes alone. Go to step 6 of Steps, the update's
-   worktree being the landed task's.
+   delivery); a closed one gets the two notes alone. Go to step 5's **Owed runs** of
+   Steps, then to step 6, the update's worktree being the landed task's.

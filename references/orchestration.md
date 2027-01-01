@@ -145,8 +145,9 @@ orchestrator) writes to an owner repo only through its beads database (`bd -C <o
 `.gitignore` line or a commit, which belong to the story orchestrator on that story's
 integration branch (ADR 0010 in the plugin repo). Reading an owner repo's code stays
 allowed, which is what the working-directory preflight is for. The one exception is an
-owed run the epic orchestrator's session carries out (Owed run): its seed writes into a
-detached worktree of its own, with no commit, removed afterwards.
+owed run the epic orchestrator's session carries out (Owed run): its seed writes into the
+detached worktree `owed-<task-id>`, with no commit, removed afterwards, and it keeps an
+assert record under `.tmp/checks/` and notes the result on the task.
 
 The orchestrator never: calls `Edit`/`Write` on anything a task could own; runs `tdd`; runs
 tests in order to fix them; resolves a merge conflict by hand; patches a review finding
@@ -364,27 +365,37 @@ with no assert record, so no blocking finding (dev-hscs).
   only from the reports, after its delivery and also when it finds the unit already
   delivered, so a rerun, a branch update or a finished story lists one again until it is
   settled. It repeats each on an `owed:` line of its report block: `owed: <task-id>
-  <script>:<case> <branch> <tip SHA> <state>`, `<branch>` and `<tip SHA>` the delivered
-  ones and `<state>` `owed`, `pass` or `fail`.
+  <script>:<case> <branch> <tip SHA> <state>`, `<branch>` the delivered branch, `<tip SHA>`
+  the tip the run uses (below) and `<state>` `owed`, `pass` or `fail`.
 - The top-level session carries out each one, after the delivery and before it reports the
   work done or picks its end state: a typed `/dev:implement-task` or `/dev:implement-story`,
   the `/dev:implement-spec` session and the `/dev:implement-backlog` session. A spawned run
   cannot, nor can a top-level session with no Agent tool: the state stays `owed`.
-- The owed run goes in the owner checkout when it is on the delivered branch at the
-  delivered tip, else in a worktree detached at that tip, `git -C <owner> worktree add
-  --detach <owner>/.worktrees/owed-<task-id> <tip SHA>`, removed afterwards (the task's own
-  worktree is gone by then, and a detached one meets no branch another worktree holds, as a
-  kept `backlog-<id>` does). There it runs the script's `seed <case>`, follows the printed
-  brief itself and runs `assert <case>` in one foreground call with `timeout: 600000`. It
-  keeps the output as `<owner>/.tmp/checks/<tree>/assert-<script>-<case>` (`<tree>` the
-  delivered tip's tree), notes `assert <script>:<case>: <pass or fail>` on the task, and
-  sets the line's state. That worktree, which holds no commit, and the note are the
-  exception to the epic-level stages' beads-only rule (ADR 0010) and to the backlog
-  session's no-bead-write rule (ADR 0019).
+- The run is at the tip of the delivered branch as it stands when the run starts, so a fix
+  pushed to the PR's branch is what runs. `<tip SHA>` is `origin/<branch>` after `git -C
+  <owner> fetch origin <branch>` (run as the push is) when `<owner>` has an `origin`, else
+  the local `<branch>`, else, with the branch gone after a merge, the last `delivered:`
+  note's tip; a failed fetch leaves the state `owed`. `<tree>` is that tip's tree.
+- The run is always in a worktree detached at that tip, in every session and never in the
+  owner checkout: `git -C <owner> worktree add --detach <owner>/.worktrees/owed-<task-id>
+  <tip SHA>`, which meets no branch another worktree holds, as a kept `backlog-<id>` does.
+  One already there, a cut-off run's, is removed first; the task's owed cases share it, and
+  it is removed after the last. There the session runs the script's `seed <case>`, follows
+  the printed brief itself and runs `assert <case>` in one foreground call with `timeout:
+  600000`. It keeps the output as `<owner>/.tmp/checks/<tree>/assert-<script>-<case>`, notes
+  `assert <script>:<case>: <pass or fail>` on the task, and sets the line's state. That
+  worktree, which holds no commit, the record and the note are the exception to the
+  epic-level stages' beads-only rule (ADR 0010) and to the backlog session's no-bead-write
+  rule (ADR 0019).
 - A `fail` is also a `failed:` line, `failed: <task-id> owed <script>:<case>: assert
   failed`, and spends no fix-up: the task is closed and its PR open, so the person fixes
   the case on the PR's branch. The PR body's Owed runs line (Delivery, step 3) is written
   before the run and not edited after it: the note and the report carry the result.
+- A standalone task's run left `owed` or `fail` is carried out by the typed
+  `/dev:implement-task <task-id>`, whose finished-task path reads it with the PR open or
+  merged and with no forge, and runs it at the branch's tip then, so a fix settles a `fail`
+  with a later `pass`. A bare `/dev:implement-backlog` rerun does not: it skips a closed
+  task.
 
 **Review verdict.** Every reviewer, at every tier, tags every finding **blocking** or **minor** and ends its report on one verdict line. A
 finding is blocking when an acceptance criterion is unmet, a behaviour is wrong, a test is
