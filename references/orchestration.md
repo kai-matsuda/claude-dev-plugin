@@ -35,8 +35,9 @@ story orchestrator with no story bead and no story gate. The two forms are one p
 with the owner as its parameter, the session's repo when typed and the brief's worktree
 when spawned, and both deliver a PR. A spawned run has no user to ask, so a merge state
 the guard cannot decide ends it `failed:` for its caller to hand to the person, and it
-never removes its owner worktree: its caller does. It runs the story tier's plumbing (Repo
-plumbing and Cut-off probe below: the check target, the forge decision, the Gitignore
+never removes its owner worktree: its caller does, in the cases `/dev:implement-task`'s
+**Clean up and report** names. It runs the story tier's plumbing (Repo plumbing
+and Cut-off probe below: the check target, the forge decision, the Gitignore
 commit and the merge guard; the branch off the default branch with a `branch:` note),
 spawns one task orchestrator with the same brief (a spawned run adds `worktree route:
 hand-rolled`, so the implementer's worktree lies inside the owner, where the Cut-off probe

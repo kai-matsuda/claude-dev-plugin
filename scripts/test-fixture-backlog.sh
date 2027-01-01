@@ -20,10 +20,11 @@
 # The run assert builds each delivered branch and runs it, so a bead closed over missing code fails. It
 # cannot tell who wrote the code: the brief has the run name every agent it spawned, and whoever drives
 # the case checks that against the transcript. No case makes a task fail or cuts an agent off.
-# The run case needs three further levels of agents below its driver: implement-task, task orchestrator,
-# implementer. So the top-level session itself drives it, following the printed brief. A driver agent
-# that session spawned had one level too few when tried, and both tasks ended `failed: no Agent tool`
-# (dev-o703.1.6). The assert then fails: that says the driver was too deep, not that the skill is wrong.
+# The run case needs three levels of agents below whoever carries it out: implement-task, task
+# orchestrator, implementer. So only the top-level session itself can, following the printed brief. An
+# agent that session spawned to do it had one level too few when tried, and both tasks ended `failed: no
+# Agent tool` (dev-o703.1.6). The assert then fails: that says the case was carried out too deep, not
+# that the skill is wrong.
 set -uo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 skill=$repo_root/skills/implement-backlog/SKILL.md
