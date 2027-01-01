@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The backlog's plan (glossary: Task graph, Write set, Overlap edge, Frontier) as one call: records
-# on stdin, the plan on stdout. It reads no beads, git or forge, and the same records in any order
-# give the same plan.
+# The plan for a repo's standalone tasks (glossary: Task graph, Write set, Overlap edge, Frontier) as
+# one call: records on stdin, the plan on stdout. It reads no beads, git or forge, and the same
+# records in any order give the same plan.
 #
 # Input, one record per line, fields separated by blanks, blank lines skipped:
 #   task <id> <priority> <status> <pr state> [<PR url>]    a candidate of the plan
@@ -53,7 +53,7 @@
 # or exit 2 with only
 #   refused: <reason>                 malformed input (the first fault, "line <n>: " ahead of it when
 #                                     one line is at fault) or wrong usage
-# Usage: scripts/backlog-plan.sh < <records>
+# Usage: `scripts/backlog-plan.sh < <records>`
 set -uo pipefail
 [ "$#" = 0 ] || { echo "refused: usage: backlog-plan.sh < <records>"; exit 2; }
 
