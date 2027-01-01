@@ -115,7 +115,11 @@ what the agent still holds. A story orchestrator missing from `ListAgents` with 
 notification is probed with that same line, and one whose reply says the user stopped it
 is the replaced case: its work is cancelled, and the `/dev:implement-spec` or
 `/dev:implement-backlog` the user types spawns a fresh orchestrator that re-reads the
-beads (INFRA-30's run, 2026-10-24).
+beads (INFRA-30's run, 2026-10-24). A send of that line that fails, on a resume or a probe,
+brings no reply, so it is not waited on. A send refused because no such agent exists means
+the agent is gone, and its story or standalone task is spawned afresh. Any other send error
+does not show that, so nothing is spawned for the story or task, and it is reported
+`failed:` with the error as the reason.
 
 Every other agent is replaced, never resumed: to its orchestrator a cut-off child is a
 `failed: cut off by <error>` report, and the next pass gives the work a fresh subagent,

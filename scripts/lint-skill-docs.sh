@@ -217,8 +217,9 @@
 #      brief's read-only rule and the fallback with no Agent tool, the plan script, its native edge
 #      records, the wording of a missing url, the duplicate? line and the confirmation step; no bead
 #      write (dev-o703.1.5). After the confirmation: what starts nothing, the signal of a cut-off
-#      agent, the probe of an unlisted one, the owner worktrees, the spawn and its brief, the
-#      report lines and the two named end states (dev-o703.1.6).
+#      agent, the probe of an unlisted one, the resume line that cannot be sent, the
+#      owner worktrees, the spawn and its brief, the report lines and the two named end states
+#      (dev-o703.1.6).
 # Usage: scripts/lint-skill-docs.sh [implement-spec SKILL.md [WORKFLOW.md]]
 # A section whose doc is missing fails naming it ("missing document: <path>") rather than being
 # skipped, so a renamed skill or reference doc cannot turn its checks off (dev-dov); each section
@@ -843,6 +844,8 @@ lacks "implement-spec restating the malformed-epic refusal" "$pin_malformed_epic
 has "add-dir refusal" "$pin_add_dir_remedy"
 # the epic reviewer's brief points at the harness doc's Shell commands section (dev-elkb)
 line_has '^   > Review story' "the epic reviewer brief points at the harness doc's Shell commands section" "Your Bash calls follow $shell_section; read it before you run a command"
+# a send to an agent the harness no longer knows is not waited on (dev-o703.1)
+line_has '^   [*][*]Cut off[.][*][*]' "a story whose orchestrator is gone gets a fresh one" 'a story whose orchestrator is gone gets a fresh one'
 hasc "Human stop" '**Human stop.**'
 hasc "Stall" '**Stall.**'
 hasc "Done" '**Done.**'
@@ -1776,6 +1779,10 @@ hasc "cut-off rule" "$head_cut_off_agents"
 para_has "$head_cut_off_agents" "the stop sweep" 'First the **stop sweep**'
 para_has "$head_cut_off_agents" "a top-level orchestrator of either kind resumes" 'only a **top-level orchestrator**, epic or backlog, resumes an agent'
 para_has "$head_cut_off_agents" "the resume line of a standalone task" '`resume: re-read the task from its bead and carry on`'
+# a send to an id the harness no longer knows gets no reply, so a wait on one would never end (dev-o703.1)
+para_has "$head_cut_off_agents" "a resume line refused for want of the agent spawns afresh" 'A send refused because no such agent exists means'
+para_has "$head_cut_off_agents" "a gone agent's story or task is spawned afresh" 'the agent is gone, and its story or standalone task is spawned afresh'
+para_has "$head_cut_off_agents" "any other send error spawns nothing" 'does not show that, so nothing is spawned for the story or task'
 hasc "commits rule" "$head_commits"
 para_has "$head_commits" "the clean-tree check" '`git status --porcelain --untracked-files=no` prints nothing'
 # a message with a trailer paragraph goes through a file the Write tool wrote, since the worktree
@@ -3380,7 +3387,8 @@ hasc "the stray worktree's removal is among the session's own changes" 'removes 
 hasc "the plan says when confirming it starts nothing" 'confirming the plan will start nothing'
 hasc "a cut-off agent is told from a running one" 'A cut-off agent stays listed as running'
 hasc "an unlisted agent with no notification is probed before any spawn" 'missing from the list with no notification: send it that rule'"'"'s resume line before any'
-hasc "a probed agent is replaced only when the user stopped it" 'Only a reply that the user stopped it frees the task'
+hasc "an agent the probe reached is replaced only when the user stopped it" 'only a reply that the user stopped it frees the task'
+hasc "a refused resume line follows the harness rule" 'a task whose agent is gone goes through substeps 2 and 3'
 hasc "a task with no agent left is spawned" 'no such call, or its agent has reported: the task is spawned in substep 3'
 hasc "a cut-off counts within one invocation, so typing the command again resumes" 'One cut off a second time in this invocation is'
 hasc "a failed fetch ends the invocation" '`failed: fetch origin: <error>`'

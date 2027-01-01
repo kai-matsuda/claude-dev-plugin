@@ -249,23 +249,26 @@ The tasks to start are those under `start now:`, `resumes:` and `branch updates:
 other joins them in this invocation.
 
 1. **Settle the resumes.** An earlier invocation typed in this session may have left an
-   agent on a task to start, a resume above all: the one of the session's last Agent call
-   with the `description` `Task <id>`, which `ListAgents` shows it under.
-   A cut-off agent stays listed as running, so the list alone does not tell: an agent is cut
-   off when the last completion notification for its id in this session's context is an API
-   error. What is done with each follows the harness doc's Cut-off agents:
+   agent on a task to start, a resume above all: the agent that the session's last Agent
+   call with the `description` `Task <id>` spawned. `ListAgents` lists it by that
+   description. A cut-off agent stays listed as running, so the list alone does not tell: an
+   agent is cut off when the last completion notification for its id in this session's
+   context is an API error. What is done with each follows the harness doc's Cut-off agents:
    - listed as running, with no such notification: spawn none for the task. Its report comes
      to this session, which waits on it as on those it starts;
    - cut off: resume it as that rule says, the stop sweep first and before any spawn of
-     substep 3, and wait on it in the same way. An agent still running, or probed as below
-     and not known to be stopped, puts the sweep off until it has reported, as in
-     **Cut off** below;
+     substep 3, and wait on it in the same way. An agent this session waits on, running
+     or probed as below, puts the sweep off until it has reported, as in **Cut off** below;
    - missing from the list with no notification: send it that rule's resume line before any
      spawn of substep 3, and wait on it in the same way, since it may still hold the owner
-     worktree. Only a reply that the user stopped it frees the task, which then goes through
-     substeps 2 and 3 on its own;
+     worktree. Once the line is sent, only a reply that the user stopped it frees the task,
+     which then goes through substeps 2 and 3 on its own;
    - no such call, or its agent has reported: the task is spawned in substep 3, and
      `/dev:implement-task` picks up the commits the earlier run left.
+
+   A resume line that cannot be sent, here or in **Cut off** below, follows that rule's
+   handling of a failed send: a task whose agent is gone goes through substeps 2 and 3, and
+   one with any other error is `failed: <id> <error>`.
 
 2. **Make the owner worktrees**, one per task to spawn, always at
    `<owner>/.worktrees/backlog-<id>` and on `feat/<id>`. First

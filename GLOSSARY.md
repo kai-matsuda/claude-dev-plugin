@@ -493,20 +493,21 @@ _Avoid_: forge-check wait, CI wait, check poll
 
 **Cut-off**:
 An Agent call that returns an API error (a session or rate limit) in place of its report.
-The child and everything below it stop where they are, state intact: a story orchestrator
-is resumed by the epic or backlog orchestrator that spawned it, every other agent is
-replaced by a fresh one in the same worktree, and a cut-off task rejoins the frontier with
-its failure count unchanged. A
-task orchestrator's `failed` line is its own verdict on its task, not a cut-off, and neither is a
-story orchestrator the user stopped: that one is replaced on the next typed command.
+The child and everything below it stop where they are, state intact: a story orchestrator,
+or an agent running `/dev:implement-task` that the backlog orchestrator spawned, is resumed
+by the epic or backlog orchestrator that spawned it, unless it no longer exists. Every other
+agent is replaced by a fresh one in the same worktree, and a cut-off task rejoins the
+frontier with its failure count unchanged. A task orchestrator's `failed` line is its own
+verdict on its task, not a cut-off, and neither is a story orchestrator, or such an agent,
+that the user stopped: that one is replaced on the next typed command.
 _Avoid_: crash, timeout
 
 **Stop sweep**:
 What a top-level orchestrator, epic or backlog, does before resuming a cut-off story
-orchestrator: `ListAgents`, then `TaskStop` on every agent it did not itself spawn (so a
-story orchestrator it spawned, one it waits on included, is spared), since a child whose
-parent's turn was cut off is owned by no one else and stays listed as running however quiet
-it is.
+orchestrator or, for the backlog orchestrator, a cut-off agent running
+`/dev:implement-task`: `ListAgents`, then `TaskStop` on every agent it did not itself spawn
+(so one it spawned, one it waits on included, is spared), since a child whose parent's turn
+was cut off is owned by no one else and stays listed as running however quiet it is.
 _Avoid_: cleanup, kill, orphan reaping
 
 **Idle rule**:

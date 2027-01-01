@@ -1181,6 +1181,14 @@ pin_phrase "commit example: the Bead trailer line"
 line=$pinned_phrase rewrite references/harness.md awk '{ print } $0 == ENVIRON["line"] { print "" }'
 expect "harness doc whose commit example has a blank line among its trailers fails" 1 "no blank line between the commit example's trailers"
 
+# a send to an agent that no longer exists must not be waited on (dev-o703.1)
+fresh
+rewrite references/harness.md sed 's/^the agent is gone, and its story or standalone task is spawned afresh/the agent is waited on/'
+sec=6 expect "a resume line refused for want of the agent that is waited on fails" 1 "a gone agent's story or task is spawned afresh"
+fresh
+rewrite references/harness.md sed 's/^does not show that, so nothing is spawned/shows that too, so one is spawned/'
+sec=6 expect "a send error of any kind that spawns afresh fails" 1 "any other send error spawns nothing"
+
 fresh
 mv "$scratch/references/harness.md" "$scratch/references/harness-gone.md"
 expect "a missing harness doc fails naming it" 1 "missing document: $scratch/references/harness.md"
