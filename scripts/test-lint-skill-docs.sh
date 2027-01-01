@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regression tests for scripts/lint-skill-docs.sh against a scratch copy of the plugin's own tree
-# (skills/, references/, docs/, CLAUDE.md, GLOSSARY.md), plus the sample skill and reference doc under
+# (skills/, references/, docs/, CLAUDE.md, GLOSSARY.md, README.md), plus the sample skill and reference doc under
 # scripts/fixtures/lint-skill-docs and a stand-in plugin dir holding every mattpocock-skills name
 # the tree references. The clean copy passes; every section has seeded copies that fail it and
 # it alone (the "== <n>. " header the lint prints over its FAIL lines tells which section
@@ -85,7 +85,7 @@ plugin_names=$(grep -rhoE 'mattpocock-skills:[a-z-]+' "$repo_root/skills" "$repo
 # the pristine tree, built once: every fresh copy is one cp of it
 pristine=$jobs/pristine
 mkdir "$pristine"
-cp -R "$repo_root/skills" "$repo_root/references" "$repo_root/docs" "$repo_root/CLAUDE.md" "$repo_root/GLOSSARY.md" "$pristine/"
+cp -R "$repo_root/skills" "$repo_root/references" "$repo_root/docs" "$repo_root/CLAUDE.md" "$repo_root/GLOSSARY.md" "$repo_root/README.md" "$pristine/"
 cp "$repo_root/bin/forge-wait" "$pristine/forge-wait"
 mkdir -p "$pristine/.claude" && cp -R "$repo_root/.claude/rules" "$pristine/.claude/"
 cp -R "$fixtures/skills/sample" "$pristine/skills/"

@@ -876,8 +876,14 @@ if doc 2 "/workflow" "$skills/workflow/SKILL.md"; then
 hasc "workflow prints the story cut's argument" 'next: `/dev:spec-to-stories <arg>`'
 hasc "workflow prints the task cut's argument" 'next: `/dev:spec-to-tasks <arg>`'
 hasc "workflow prints a standalone task's next line" 'next: /dev:implement-task <task-id>'
+hasc "workflow offers the backlog command when two or more standalone tasks are open (dev-o703.1.7)" 'or /dev:implement-backlog to run them together'
 hasc "workflow prints the malformed-epic line" "$pin_child_not_a_story"
 hasc "workflow cites the malformed-epic refusal" "$pin_cite_malformed_epic_refusal"
+fi
+# the README lists the implement commands for a standalone task (dev-o703.1.7)
+if doc 2 "README" "$readme_md"; then
+hasc "README names /dev:implement-backlog for several standalone tasks" '`/dev:implement-backlog` is for several at once'
+hasc "README names /dev:implement-task for one standalone task" '`/dev:implement-task <task-id>` implements one standalone task'
 fi
 if doc 2 "/close-epic" "$skills/close-epic/SKILL.md"; then
 hasc "close-epic refuses a non-story child as a malformed epic" "$pin_cite_malformed_epic_refusal"
@@ -900,6 +906,14 @@ line_has "$anchor_runbook_row_4a" "4a: the story orchestrator lands each task" '
 line_has '^[|] 4b [|]' "4b: the session lands the task" 'the session lands its reviewed branch'
 line_has '^[|] 4b [|]' "4b: a conflicted open PR is run again (dev-o703.1.4)" 'Run it again when the forge reports the task'"'"'s open PR conflicted: it runs a branch update'
 lacks "a task orchestrator landing its own task in the runbook" 'lands the task itself'
+# /dev:implement-backlog is listed wherever the implement commands are, and says when to use it
+# rather than /dev:implement-task (dev-o703.1.7)
+hasc "the one-line overview lists the backlog command" '/dev:implement-backlog                 the repo'"'"'s standalone tasks at once'
+line_has '^[|] 4c [|]' "4c names implement-backlog" '`/dev:implement-backlog [<task-id> …]`'
+line_has '^[|] 4c [|]' "4c: several standalone tasks at once, in place of one implement-task per task" 'For several standalone tasks of one repo at once, in place of typing `/dev:implement-task` once per task'
+line_has '^[|] 4c [|]' "4c: nothing starts until the person confirms" 'Nothing starts until you confirm, edit or decline the plan'
+line_has '^[|] 4c [|]' "4c: a conflicted open PR is a branch update" 'the conflicted PR being planned as a branch update'
+hasc "the small-bug route names the backlog command for several tasks" '`/dev:implement-backlog` runs them together from one confirmed plan'
 # 4a's task gate reviews medium and high tasks, and a low task whose diff changes prose describing
 # behaviour; a low task whose diff touches no such prose has the checks alone (ADR 0015)
 line_has "$anchor_runbook_row_4a" "4a reviews medium and high tasks and low tasks that change behaviour prose" '(the checks, then, for `medium` and `high`, and for a `low` task whose diff changes a comment, doc, skill text or test header describing behaviour, a review on the next model up'

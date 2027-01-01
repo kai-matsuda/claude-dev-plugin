@@ -36,7 +36,8 @@ with its id filled in:
 Print the `<KEY>-<n>` parenthesis only when the bead has an external ref, as for epics. Print
 the `next:` form as-is; `/dev:implement-task <task-id>` takes the bead id, not `<KEY>-<n>`. Print
 these lines after the epic lines, under a `standalone tasks:` heading, and only when at least one
-is open.
+is open. When two or more are open, end the block with the line
+`or /dev:implement-backlog to run them together`.
 
 ## Malformed epic
 
