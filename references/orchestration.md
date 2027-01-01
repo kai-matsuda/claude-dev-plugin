@@ -161,8 +161,9 @@ since an Agent call returns at once in this harness (Waiting, in `harness.md`). 
 orchestrator never resumes a child with `SendMessage`: the reply lands in the top-level
 session, not in the orchestrator, whose turn is over (INFRA-27's run, 2026-10-19; ADR 0012
 in the plugin repo). Only a top-level orchestrator, epic or backlog, resumes an agent, and
-only a cut-off story orchestrator it spawned. A child that needs another pass gets a fresh
-subagent, same model, same worktree, with the findings in its brief.
+only a cut-off story orchestrator it spawned (for the backlog orchestrator, an agent running
+`/dev:implement-task`). A child that needs another pass gets a fresh subagent, same model,
+same worktree, with the findings in its brief.
 
 **Delivery authority.** The typed command is the authority for what it delivers. `/dev:implement-spec`,
 `/dev:implement-story` and `/dev:implement-task` are typed to deliver a PR, so the commits, the push of the
