@@ -1906,7 +1906,7 @@ f=$gate_f
 if doc 6 "/triage" "$skills/triage/SKILL.md"; then
 hasc "/triage cites the tracker doc's \"Has a database\" rule" "$pin_cite_has_a_database_rule"
 hasc "/triage hands a standalone task to implement-task" "$pin_implement_task_id in the owner repo"
-# two or more ready-for-agent tasks routed to one repo name the backlog command, typed there; a
+# two or more ready-for-agent tasks routed to one repo name the command that plans them together, typed there; a
 # ready-for-human task does not count (dev-wqb5)
 hasc "/triage names implement-backlog for two or more ready-for-agent tasks routed to one repo" 'two or more `ready-for-agent` tasks to the same repo, type `/dev:implement-backlog` in that'
 hasc "/triage says the backlog runs the routed tasks from one confirmed plan" 'which plans them together from one confirmed plan'
