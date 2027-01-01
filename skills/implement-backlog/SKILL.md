@@ -35,9 +35,9 @@ plan is computed again by every invocation and never stored.
   merge guard's or a PR diff's (step 2), which moves remote-tracking refs only. What `bd`
   itself rewrites under `.beads/` on a read, such as `last-touched`, is its own bookkeeping,
   not a change of the session's.
-- **Edits nothing.** The backlog orchestrator edits no file and writes no bead, also after
-  the confirmation: it makes each task's owner worktree, with its branch, removes it
-  again, and removes a worktree an earlier run of the task left elsewhere (step 6).
+- **No file or bead edits.** The backlog orchestrator edits no file and writes no bead,
+  also after the confirmation: it makes each task's owner worktree, with its branch, removes
+  it again, and removes a worktree an earlier run of the task left elsewhere (step 6).
   Everything else is done by the `/dev:implement-task` agents it spawns.
 - Every `bd` command is `bd -C <owner> …` and every `git` command `git -C <owner> …`, one
   command per Bash call, paths spelled out literally (the Literal paths rule in
@@ -249,22 +249,24 @@ The tasks to start are those under `start now:`, `resumes:` and `branch updates:
 other joins them in this invocation.
 
 1. **Settle the resumes.** An earlier invocation typed in this session may have left an
-   agent on a task to start, a resume above all. `ListAgents` shows it under the
-   `description` `Task <id>`. A cut-off agent stays listed as running, so the list alone
-   does not tell: an agent is cut off when the last completion notification for its id in
-   this session's context is an API error.
-   - still running, with no such notification: spawn none for the task. Its report comes to
-     this session, which waits on it as on those it starts;
-   - cut off: resume it as the harness doc's Cut-off agents says, the stop sweep first and
-     before any spawn of substep 3, and wait on it in the same way. An agent still running
-     puts the sweep off until it has reported, as in **Cut off** below;
-   - none, or one the user stopped: the task is spawned in substep 3, and
+   agent on a task to start, a resume above all: the one of the session's last Agent call
+   with the `description` `Task <id>`, which `ListAgents` shows it under.
+   A cut-off agent stays listed as running, so the list alone does not tell: an agent is cut
+   off when the last completion notification for its id in this session's context is an API
+   error. What is done with each follows the harness doc's Cut-off agents:
+   - listed as running, with no such notification: spawn none for the task. Its report comes
+     to this session, which waits on it as on those it starts;
+   - cut off: resume it as that rule says, the stop sweep first and before any spawn of
+     substep 3, and wait on it in the same way. An agent still running, or probed as below
+     and not known to be stopped, puts the sweep off until it has reported, as in
+     **Cut off** below;
+   - missing from the list with no notification: send it that rule's resume line before any
+     spawn of substep 3, and wait on it in the same way, since it may still hold the owner
+     worktree. Only a reply that the user stopped it frees the task, which then goes through
+     substeps 2 and 3 on its own;
+   - no such call, or its agent has reported: the task is spawned in substep 3, and
      `/dev:implement-task` picks up the commits the earlier run left.
 
-   With no `ListAgents` in the session, tell the three apart by this session's context:
-   the Agent calls it made with that `description`, and the last notification of each. The
-   stop sweep needs the list, so no cut-off agent is then resumed, here or in **Cut off**
-   below: its line is `failed: <id> cut off by <error>`.
 2. **Make the owner worktrees**, one per task to spawn, always at
    `<owner>/.worktrees/backlog-<id>` and on `feat/<id>`. First
    `git -C <owner> fetch origin`, run as the Forge decision says and skipped with no
@@ -329,7 +331,7 @@ and the failed task's successors wait, since it is not delivered.
   typed form can ask whether the PR merged.
 - **Cut off**: an API error in place of a report. Once every other agent has reported, so
   that the stop sweep ends no running task's agents, resume it as the harness doc's
-  Cut-off agents says and wait again. One cut off a second time is
+  Cut-off agents says and wait again. One cut off a second time in this invocation is
   `failed: <id> cut off by <error>`.
 
 Go on to step 7 when everything this invocation started or waits on has reported.

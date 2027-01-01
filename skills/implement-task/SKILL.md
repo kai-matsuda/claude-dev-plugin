@@ -92,7 +92,8 @@ The session running this skill, or the subagent running it when spawned, is a **
    Each line of `git -C <owner> stash list`
    holding `<task-id> cut-off merge` goes on a `stash:` line: the edits a run found in a
    cut-off merge, which it leaves for a person to apply or drop. The person
-   finds the stash by that message, since a later stash shifts the `stash@{<n>}` in the line.
+   finds the stash by that message, since a later stash shifts the `stash@{<n>}` in the
+   line.
 
    Final report, one block:
 

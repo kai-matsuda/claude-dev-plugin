@@ -164,9 +164,9 @@ _Avoid_: target repo, task repo
 
 **Owner worktree**:
 A linked worktree of the owner repo on `feat/<task-id>`, which the caller of a spawned
-`/dev:implement-task` makes and names in its brief as `Owner <path>`. After a delivery the
-caller removes it when it is clean. After a failure or a cut-off it stays for a later spawn
-to reuse, unless only the typed form can go on. The spawned run takes it as its
+`/dev:implement-task` makes and names in its brief as `Owner <path>`. After a delivery or a
+split the caller removes it when it is clean. After a failure or a cut-off it stays for a
+later spawn to reuse, unless only the typed form can go on. The spawned run takes it as its
 owner in place of the session's repo and never removes it.
 
 **Text blocker**:
@@ -582,9 +582,9 @@ person overrides the edge; which one stands is the person's decision.
 _Avoid_: possible duplicate, likely duplicate
 
 **Resume**:
-A candidate of the backlog's plan whose bead is already `in_progress`, so starting it carries
-on a task claimed earlier. Only the noun has this sense: the verb is also used of a cut-off
-story orchestrator (Cut-off) and of a feature after a human stop (Human stop).
+A candidate of the backlog's plan whose bead is already `in_progress`, so starting it
+carries on a task claimed earlier. Only the noun has this sense: the verb is also used of a
+cut-off story orchestrator (Cut-off) and of a feature after a human stop (Human stop).
 
 **Frontier**:
 The tasks of a task graph that are workable now, every predecessor done. How an

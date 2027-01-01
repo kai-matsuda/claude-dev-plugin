@@ -69,7 +69,8 @@
 #   6. the shared rules: orchestration.md's working-directory preflight, and harness.md's
 #      waiting rule (an Agent call returns at once, the orchestrator ends its turn and the
 #      completion notification resumes it, never a Bash poll loop; pgrep is dead in the
-#      sandbox) with its idle rule (Bash in the foreground only below the epic orchestrator, chezmoi-p4q), the
+#      sandbox) with its idle rule (Bash in the foreground only below the top-level orchestrator,
+#      chezmoi-p4q), the
 #      model (dev-9k5.1.3): the loop sentence, the table's header and each of its three rows, the
 #      two scoping rules (only a green check record skips a run, dev-6qi), the six trust rules as a
 #      closed list, the check command, the check record, the one gate exit, the epic tier's two
@@ -216,8 +217,8 @@
 #      brief's read-only rule and the fallback with no Agent tool, the plan script, its native edge
 #      records, the wording of a missing url, the duplicate? line and the confirmation step; no bead
 #      write (dev-o703.1.5). After the confirmation: what starts nothing, the signal of a cut-off
-#      agent, the owner worktrees, the spawn and its brief, the report lines and the two named end
-#      states (dev-o703.1.6).
+#      agent, the probe of an unlisted one, the owner worktrees, the spawn and its brief, the
+#      report lines and the two named end states (dev-o703.1.6).
 # Usage: scripts/lint-skill-docs.sh [implement-spec SKILL.md [WORKFLOW.md]]
 # A section whose doc is missing fails naming it ("missing document: <path>") rather than being
 # skipped, so a renamed skill or reference doc cannot turn its checks off (dev-dov); each section
@@ -1737,7 +1738,7 @@ hasc "the completion notification carries the report" "the Agent tool's completi
 hasc "a nested orchestrator ends its turn after spawning" 'ends its turn'
 hasc "run_in_background is a JSON boolean" '`run_in_background` is a JSON boolean'
 hasc "idle rule" "$head_idle_rule"
-hasc "Bash in the foreground only below the epic orchestrator" 'in the foreground only'
+hasc "Bash in the foreground only below the top-level orchestrator" 'in the foreground only'
 # the Bash tool backgrounds a call that outlives its 120 s default, which is the idle state the
 # rule forbids, so lint and test runs pass `timeout: 600000` (dev-7k0, INFRA-30)
 hasc "the 120-second default backgrounds a longer call" "$pin_120_second_default"
@@ -3367,7 +3368,7 @@ hasc "an edit can override an overlap edge" '`override <id> <id>`'
 hasc "overriding a duplicate drops its real overlaps too" "all of the pair's overlap edges, so overriding a suspected duplicate also drops"
 hasc "a declined plan changes nothing" '`declined: nothing was changed`. No bead, branch or worktree is changed.'
 # the run after the confirmation (dev-o703.1.6)
-hasc "the backlog orchestrator edits no file" 'The backlog orchestrator edits no file and writes no bead'
+hasc "the backlog orchestrator edits no file" '**No file or bead edits.** The backlog orchestrator edits no file and writes no bead'
 hasc "the plan is never stored" 'plan is computed again by every invocation and never stored.'
 hasc "the confirmed plan authorises the deliveries" "($cite_delivery_authority)"
 hasc "a backlog session with no Agent tool starts nothing" '`failed: no Agent tool`'
@@ -3378,7 +3379,10 @@ hasc "a task branch only on origin is checked out with no tracking" '`git -C <ow
 hasc "the stray worktree's removal is among the session's own changes" 'removes a worktree an earlier run of the task left elsewhere'
 hasc "the plan says when confirming it starts nothing" 'confirming the plan will start nothing'
 hasc "a cut-off agent is told from a running one" 'A cut-off agent stays listed as running'
-hasc "with no ListAgents no cut-off agent is resumed" 'stop sweep needs the list, so no cut-off agent is then resumed'
+hasc "an unlisted agent with no notification is probed before any spawn" 'missing from the list with no notification: send it that rule'"'"'s resume line before any'
+hasc "a probed agent is replaced only when the user stopped it" 'Only a reply that the user stopped it frees the task'
+hasc "a task with no agent left is spawned" 'no such call, or its agent has reported: the task is spawned in substep 3'
+hasc "a cut-off counts within one invocation, so typing the command again resumes" 'One cut off a second time in this invocation is'
 hasc "a failed fetch ends the invocation" '`failed: fetch origin: <error>`'
 hasc "an invocation that can start nothing still reports in full" "step 7's whole report"
 hasc "a worktree outside the owner worktree goes before the spawn" 'Remove a worktree an earlier run of the task left outside its owner worktree'
