@@ -563,10 +563,12 @@ invocation and never stored.
 _Avoid_: work plan, dependency graph, schedule
 
 **Write set**:
-The places in a repo a task is predicted to change or add to, region by region (a symbol, a
-Markdown section or step, a glossary entry, or the point after one), or the places an open
-PR's diff actually touches. A task whose places cannot be predicted has the whole file, or
-the whole repo, as its write set.
+The places in a repo a task is predicted to change or add to, region by region. A region is
+a code symbol by its bare name; in Markdown, the innermost of a heading's section, a
+numbered step or a list item; a glossary entry by its term; in any other file, the whole
+file. An addition names the region it goes after, or the end of the file, and a new file is
+its own place. The places an open PR's diff actually touches count too. A task whose places
+cannot be predicted has the whole file, or the whole repo, as its write set.
 _Avoid_: footprint, touch set
 
 **Overlap edge**:
