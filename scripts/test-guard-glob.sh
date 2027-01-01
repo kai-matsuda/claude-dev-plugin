@@ -227,6 +227,7 @@ expect 0 'f() { case $1 in --include=*) echo y;; esac; }; f --include=a'
 expect 0 'f(){ case $1 in --include=*) echo y;; esac; }; f --include=a'
 expect 0 'function f { case $1 in --include=*) echo y;; esac; }; f --include=a'
 expect 0 '1f() { [[ $1 == --include=* ]]; }; "f"() { [[ $1 == --include=* ]]; }'
+expect 0 '"f"(){ [[ $1 == --include=* ]]; }; f --include=a'
 expect 0 $'f() {\n  [[ $1 == --include=* ]]\n}\nf --include=a'
 expect 0 'echo "$(f() { case a in a) echo x;; esac; }; echo "say --include=*.md now")"'
 # passed: a ) straight after ]] closes its substitution
