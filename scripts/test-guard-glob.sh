@@ -15,8 +15,9 @@ source "$repo_root/scripts/fixture-test-lib.sh"   # fx_check, fails, fx_report_f
 
 # hook_json <json>: run the hook on that stdin; prints the exit code
 hook_json() { "$hook" <<<"$1" >/dev/null 2>&1; echo $?; }
-# tool_json <tool name> <command>: the tool input Claude Code sends for that command
-tool_json() { jq -cn --arg tool "$1" --arg cmd "$2" '{tool_name: $tool, tool_input: {command: $cmd}}'; }
+# tool_json <tool name> <command>: the tool input Claude Code sends for that command, which goes
+# to jq on stdin because Linux refuses a single argument over 128 KB
+tool_json() { printf '%s' "$2" | jq -Rsc --arg tool "$1" '{tool_name: $tool, tool_input: {command: .}}'; }
 # hook_rc <tool name> <command>: run the hook on that command; prints the exit code
 hook_rc() { hook_json "$(tool_json "$1" "$2")"; }
 # expect <expected exit code> <command>: on the Bash tool
