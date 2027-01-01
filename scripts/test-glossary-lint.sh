@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests for skills/glossary-lint/glossary-lint.sh, the rename sweep: on a throwaway repo, the
 # terms given as arguments are listed with file and line and the run exits 1; with no use left
-# it exits 0; with no term it prints its usage and exits 2; a term is matched as a whole word
+# it exits 0; with no usable term (none, or only empty or hyphen-only ones) it prints its usage
+# and exits 2; a term is matched as a whole word
 # (also plural), literally when it holds regex metacharacters, across a hyphen or a line break
 # in Markdown (also a blockquote) and in a shell # comment, and never in a fence, a code span,
 # across a paragraph break, heading, list item or table row, in a GLOSSARY.md, under .beads/,
@@ -34,6 +35,8 @@ printf 'A manual step the tool wrote.\n' > "$repo/sub/.beads/README.md"
 printf 'A manual step in an ADR.\n' > "$repo/docs/adr/0001.md"
 printf 'A manual step in a spec.\n' > "$repo/docs/specs/plan.md"
 printf 'A manual step in a context ADR.\n' > "$repo/sub/docs/adr/0002.md"
+mkdir -p "$repo/sub/docs/specs"
+printf 'A manual step in a context spec.\n' > "$repo/sub/docs/specs/x.md"
 printf 'A manual step in the glossary.\n' >> "$repo/GLOSSARY.md"
 git -C "$repo" add -A
 
@@ -50,12 +53,14 @@ fx_check "a clean doc is not listed (a.b does not match axb)" eval '! grep -qF c
 fx_check "files under .beads/ are not scanned" eval '! grep -qF .beads/ <<<"$out"'
 fx_check "files under docs/adr/ are not scanned" eval '! grep -qF docs/adr/ <<<"$out"'
 fx_check "files under docs/specs/ are not scanned" eval '! grep -qF docs/specs/ <<<"$out"'
+fx_check "files under a nested docs/specs/ are not scanned" eval '! grep -qF sub/docs/specs/ <<<"$out"'
 fx_check "a GLOSSARY.md is not scanned" eval '! grep -qF GLOSSARY.md <<<"$out"'
-fx_check "the hits are exactly the seeded ones" grep -qF 'glossary-lint: 7 violation(s)' <<<"$out"
+fx_check "a word on the glossary's _Avoid_ list is not swept unless named" eval '! grep -qF blocker <<<"$out"'
+fx_check "the hits are exactly the seeded ones" grep -qF 'glossary-lint: 7 use(s)' <<<"$out"
 
 out=$(run_lint "$repo" "blocker")
-fx_check "a word on the glossary's _Avoid_ list is not swept unless named" exit_is 1 "$out"
-fx_check "a named term is swept in every file but the glossary" grep -qF 'clean.md:3: "blocker"' <<<"$out"
+fx_check "a named term is swept in every file but the glossary" exit_is 1 "$out"
+fx_check "a named term is listed with its file and line" grep -qF 'clean.md:3: "blocker"' <<<"$out"
 
 out=$(run_lint "$repo" "no such term")
 fx_check "a term with no use left exits 0" exit_is 0 "$out"
@@ -63,6 +68,12 @@ fx_check "a term with no use left exits 0" exit_is 0 "$out"
 out=$(run_lint "$repo")
 fx_check "no term exits 2" exit_is 2 "$out"
 fx_check "no term prints the usage" grep -qF 'usage: glossary-lint.sh <term>...' <<<"$out"
+
+out=$(run_lint "$repo" "" "-" " ")
+fx_check "an empty or hyphen-only term is no term: exit 2" exit_is 2 "$out"
+fx_check "an empty or hyphen-only term prints the usage" grep -qF 'usage: glossary-lint.sh <term>...' <<<"$out"
+out=$(run_lint "$repo" "" "manual step")
+fx_check "an empty term beside a usable one is dropped" exit_is 1 "$out"
 
 # every awk on this machine gives the default awk's output, through a PATH shim so the lint's
 # own "awk" resolves to it; dynamic regexes differ between BSD awk, gawk, mawk and busybox
@@ -111,7 +122,7 @@ fx_check "a term split across a line break in prose is listed, naming its first 
 fx_check "a hyphenated term in a shell comment is listed" grep -qF 'seeded.sh:2: "rules doc"' <<<"$out"
 fx_check "a term split across a shell comment block is listed" grep -qF 'seeded.sh:4: "rules doc"' <<<"$out"
 fx_check "a term split across a blockquote's lines is listed, naming its first line" grep -qF 'quote.md:1: "rules doc"' <<<"$out"
-fx_check "the five shapes are the only hits" grep -qF 'glossary-lint: 5 violation(s)' <<<"$out"
+fx_check "the five shapes are the only hits" grep -qF 'glossary-lint: 5 use(s)' <<<"$out"
 git -C "$shapes" rm -q -f --cached hyphen.md split.md quote.md seeded.sh
 rm "$shapes/hyphen.md" "$shapes/split.md" "$shapes/quote.md" "$shapes/seeded.sh"
 

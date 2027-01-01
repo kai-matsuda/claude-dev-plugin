@@ -23,12 +23,20 @@
 # lines join. Not handled: a Rust "///" line starting with "#" is read as a doc comment
 # line, not a heading, so it does not end a join (headings are Markdown-only).
 #
-# Exit status: 0 no use left (or no file to scan), 1 uses found, 2 no term given.
+# An empty or hyphen-only term is dropped (it would match everywhere); a run left with no
+# term, as when an unset variable is passed, is the usage error, not a clean sweep.
+#
+# Exit status: 0 no use left (or no file to scan), 1 uses found, 2 no usable term given.
 set -eu
-if [ "$#" -eq 0 ]; then
+# The terms go through the environment: BSD awk rejects newlines in -v.
+GLOSSARY_LINT_TERMS=$(for t in "$@"; do
+  if [ -n "$(printf '%s' "$t" | tr -d '[:space:]-')" ]; then printf '%s\n' "$t"; fi
+done)
+if [ -z "$GLOSSARY_LINT_TERMS" ]; then
   echo "usage: glossary-lint.sh <term>..." >&2
   exit 2
 fi
+export GLOSSARY_LINT_TERMS
 cd "$(git rev-parse --show-toplevel)"
 
 files=$(git ls-files -- '*.md' '*.rs' '*.sh' \
@@ -38,9 +46,6 @@ files=$(git ls-files -- '*.md' '*.rs' '*.sh' \
 # No files would leave awk reading stdin.
 [ -n "$files" ] || exit 0
 
-# The terms go through the environment: BSD awk rejects newlines in -v.
-GLOSSARY_LINT_TERMS=$(printf '%s\n' "$@")
-export GLOSSARY_LINT_TERMS
 # shellcheck disable=SC2086 # $files is a newline-separated path list
 exec awk '
 # Doc-comment line prefixes by file extension. Extend per language.
@@ -78,10 +83,7 @@ function has_word(s, t, cut,    i, at, rest) {
 }
 BEGIN {
   nt = split(ENVIRON["GLOSSARY_LINT_TERMS"], given, "\n")
-  for (i = 1; i <= nt; i++) {
-    # A term that is all hyphens or spaces norms to nothing and would match everywhere.
-    if (norm(tolower(given[i])) != "") shown[norm(tolower(given[i]))] = given[i]
-  }
+  for (i = 1; i <= nt; i++) shown[norm(tolower(given[i]))] = given[i]
   hits = 0
 }
 FNR == 1 { fence = 0; prev = ""; prefix = doc_prefix(FILENAME); md = FILENAME ~ /\.md$/ }
@@ -113,6 +115,6 @@ FNR == 1 { fence = 0; prev = ""; prefix = doc_prefix(FILENAME); md = FILENAME ~ 
   prev = brk ? "" : cur
 }
 END {
-  if (hits) { printf "glossary-lint: %d violation(s)\n", hits; exit 1 }
+  if (hits) { printf "glossary-lint: %d use(s)\n", hits; exit 1 }
 }
 ' $files
