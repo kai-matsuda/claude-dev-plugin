@@ -906,8 +906,8 @@ line_has "$anchor_runbook_row_4a" "4a: the story orchestrator lands each task" '
 line_has '^[|] 4b [|]' "4b: the session lands the task" 'the session lands its reviewed branch'
 line_has '^[|] 4b [|]' "4b: a conflicted open PR is run again (dev-o703.1.4)" 'Run it again when the forge reports the task'"'"'s open PR conflicted: it runs a branch update'
 lacks "a task orchestrator landing its own task in the runbook" 'lands the task itself'
-# /dev:implement-backlog is listed wherever the implement commands are, and says when to use it
-# rather than /dev:implement-task (dev-o703.1.7)
+# the command that runs several standalone tasks at once is listed wherever the implement commands
+# are, and says when to use it rather than /dev:implement-task (dev-o703.1.7)
 hasc "the one-line overview lists the backlog command" '/dev:implement-backlog                 the repo'"'"'s standalone tasks at once'
 line_has '^[|] 4c [|]' "4c names implement-backlog" '`/dev:implement-backlog [<task-id> …]`'
 line_has '^[|] 4c [|]' "4c: several standalone tasks at once, in place of one implement-task per task" 'For several standalone tasks of one repo at once, in place of typing `/dev:implement-task` once per task'
