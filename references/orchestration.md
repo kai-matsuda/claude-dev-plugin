@@ -30,17 +30,22 @@ human is not a tier: a ready PR is theirs to merge.
 **The standalone task.** `/dev:implement-task <id>`, typed in the repo whose beads hold a
 standalone task, or spawned with a brief naming its owner worktree (`Owner <path>`, a
 worktree of that repo already on `feat/<id>`), is the story tier with a frontier of one: a
-story orchestrator with no story bead and no story gate. The two forms are
-one procedure with the owner as its parameter, the session's repo when typed and the
-brief's worktree when spawned, and both deliver a PR. A spawned run has no user to ask, so
-a merge state the guard cannot decide ends it `failed:`, and it
-never removes its owner worktree: its caller does. It runs the story tier's plumbing (Repo plumbing and Cut-off probe below: the
-check target, the forge decision, the Gitignore commit and the merge guard; the branch off the
-default branch with a `branch:` note), spawns one task orchestrator with the same brief, lands its reviewed branch
-by a fast-forward, since nothing else moves the branch, and delivers it by the Delivery
-section as a PR opened ready, not draft, since no spec sits above the task's own body: the
-task gate's review is the only review, and its green record on the same tip is the check run.
-It closes the task at delivery, after the `delivered:` and `pr:` notes, and a rerun applies the merge guard on the `pr:` note only to an open task; a closed task with one is finished and reported from its notes. It is a parameter of the story tier, so the table keeps its three rows.
+story orchestrator with no story bead and no story gate. The two forms are one procedure
+with the owner as its parameter, the session's repo when typed and the brief's worktree
+when spawned, and both deliver a PR. A spawned run has no user to ask, so a merge state
+the guard cannot decide ends it `failed:` for its caller to hand to the person, and it
+never removes its owner worktree: its caller does. It runs the story tier's plumbing (Repo
+plumbing and Cut-off probe below: the check target, the forge decision, the Gitignore
+commit and the merge guard; the branch off the default branch with a `branch:` note),
+spawns one task orchestrator with the same brief (a spawned run adds `worktree route:
+hand-rolled`, so the implementer's worktree lies inside the owner, where the Cut-off probe
+looks), lands its reviewed branch by a fast-forward, since nothing else moves the branch,
+and delivers it by the Delivery section as a PR opened ready, not draft, since no spec
+sits above the task's own body: the task gate's review is the only review, and its green
+record on the same tip is the check run. It closes the task at delivery, after the
+`delivered:` and `pr:` notes, and a rerun applies the merge guard on the `pr:` note only
+to an open task; a closed task with one is finished and reported from its notes. It is a
+parameter of the story tier, so the table keeps its three rows.
 
 **Landing a task.** The story tier lands: the task orchestrator reports its reviewed
 branch and never touches the owner checkout, and the story orchestrator, in the turn that

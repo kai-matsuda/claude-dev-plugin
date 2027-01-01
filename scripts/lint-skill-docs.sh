@@ -1675,11 +1675,13 @@ para_has "$head_standalone_task" "the paragraph: the PR opened ready" 'a PR open
 para_has "$head_standalone_task" "the paragraph: the close at delivery" 'closes the task at delivery'
 para_has "$head_standalone_task" "the paragraph: the table keeps three rows" 'the table keeps its three rows'
 # a rerun's merge guard applies to an open task only, as implement-task's step 1 says (INFRA-37)
-para_has "$head_standalone_task" "the paragraph: the merge guard on a rerun is for an open task only, a closed task is reported from its notes" 'a rerun applies the merge guard on the `pr:` note only to an open task; a closed task with one is finished and reported from its notes'
+para_has "$head_standalone_task" "the paragraph: the merge guard on a rerun is for an open task only, a closed task is reported from its notes" 'a closed task with one is finished and reported from its notes'
+para_has "$head_standalone_task" "the paragraph: the merge guard on a rerun applies to an open task only" 'a rerun applies the merge guard on the `pr:` note only'
 # the spawned form, one procedure with the owner as its parameter (dev-o703.1.3)
 para_has "$head_standalone_task" "the paragraph: spawned with a brief naming its owner worktree" 'or spawned with a brief naming its owner worktree'
-para_has "$head_standalone_task" "the paragraph: one procedure with the owner as its parameter" 'one procedure with the owner as its parameter'
-para_has "$head_standalone_task" "the paragraph: a merge state the guard cannot decide ends a spawned run" 'a merge state the guard cannot decide ends it `failed:`'
+para_has "$head_standalone_task" "the paragraph: one procedure with the owner as its parameter" 'with the owner as its parameter'
+para_has "$head_standalone_task" "the paragraph: a merge state the guard cannot decide ends a spawned run for its caller to hand to the person" 'the guard cannot decide ends it `failed:` for its caller to hand to the person'
+para_has "$head_standalone_task" "the paragraph: a spawned run's brief orders the hand-rolled route" 'hand-rolled`, so the implementer'"'"'s worktree lies inside the owner'
 para_has "$head_standalone_task" "the paragraph: a spawned run never removes its owner worktree" 'never removes its owner worktree'
 lackse "a fourth row in the table" '^[|] [*][*](Standalone|Standalone task|Implement-task)[*][*] [|]'
 fi
@@ -1689,6 +1691,8 @@ if doc 6 "harness rules" "$refs/harness.md"; then
 # a runner waits on its subagent's report, never on a Bash poll loop; pgrep is dead in the sandbox (chezmoi-flq)
 hasc "waiting rule" "$head_waiting"
 hasc "pgrep unusable in the sandbox" '`pgrep` cannot list processes in the sandbox'
+# a hand-rolled worktree when isolation is unavailable or the brief orders it (dev-o703.1.3)
+hasc "the hand-rolled route is also ordered by a brief" 'only when `isolation` is unavailable or the brief says `worktree route: hand-rolled`'
 # the lock wait's paths come from git rev-parse --git-path, since .git may be a file (dev-cjf)
 lacks "a literal <owner>/.git/ path" "$pin_literal_owner_git_path"
 # an Agent call returns at once in this harness, so an orchestrator ends its turn after spawning
@@ -2317,6 +2321,10 @@ hasc "the claim entry" 'the **claim entry**, for a fresh task'
 hasc "the gate entry" 'the **gate entry**, when the branch already carries commits'
 hasc "the entry is selected by the brief" 'selected by the brief and never by you'
 hasc "the gate entry runs no step 2 on a fresh budget" "$pin_with_fresh_budget and no step 2"
+# the route is chosen where step 2 spawns: isolation only for the session's own checkout and a brief that
+# does not order the hand-rolled route, which a spawned /dev:implement-task orders (dev-o703.1.3)
+line_has '^2\. ' "step 2 uses isolation only when the brief does not order the hand-rolled route" 'when `<owner>` is your session'"'"'s repo and your brief does not say `worktree route: hand-rolled`'
+hasc "the brief may carry the worktree route" '`worktree route: hand-rolled`, which orders step 2'"'"'s hand-rolled route'
 # the one report line: reviewed:, needs split: or failed:
 hasc "the reviewed: report line" '`<task-id> reviewed: <task branch> <worktree path> <tip SHA>`'
 hasc "the needs split: report line" '`<task-id> needs split: <proposed cut>`'
@@ -2599,15 +2607,23 @@ hasc "the gate entry starts a fresh budget" "$pin_with_fresh_budget"
 hasc "the report's task line" 'task:    <task-id> <title>'
 hasc "the report's resume line" 'resume:  /dev:implement-task <task-id>'
 # the spawned form (dev-o703.1.3): the owner is a worktree the brief names, the same procedure
-# with the owner as its parameter; what has no user to ask or no caller to leave to is stated
+# with the owner as its parameter; what a spawned run does with no user to ask and what it
+# hands back to its caller is stated (dev-o703.1.3)
 hasc "the frontmatter names the spawned form" 'spawned by a caller whose brief names its owner worktree'
 hasc "a spawned owner is a worktree of the repo already on the task branch" 'a worktree of the repo whose beads hold the task, already on `feat/<task-id>`'
 hasc "a spawned brief whose path is no worktree on the task branch is refused" '`<task-id> refused: <owner> is not a worktree on feat/<task-id>`'
+hasc "a spawned run's task orchestrator brief orders the hand-rolled route" 'A spawned run adds `worktree route: hand-rolled` to it'
 hasc "a spawned run's implementer worktree is hand-rolled inside the owner" 'is hand-rolled inside `<owner>`'
+hasc "a spawned run's leftover typed-run worktree is outside the owner, so the probe misses it" 'a worktree an earlier typed run left outside `<owner>` is not found by that probe'
+hasc "a leftover task branch checked out elsewhere blocks the hand-rolled add" 'a `task/<task-id>` branch still checked out there makes the hand-rolled `worktree add` fail'
 hasc "a spawned merge guard that cannot decide ends the run" 'ends instead with `failed: <task-id> merge state unknown (<pr: value>): say whether it merged, then re-run`'
+hasc "a spawned run's merge-state-unknown is no case for the same brief" 'A `merge state unknown` line is the exception, answered as step 1 says'
 hasc "a spawned run is already on the task branch, so step 2 only writes the note" 'so neither switch runs and only the `branch:` note is written'
 hasc "the owner worktree is never removed by the run" '`<owner>` itself is never removed here'
-hasc "a spawned resume line is answered by the caller spawning again" 'the caller answers by spawning again with the same brief'
+hasc "a spawned run's caller answers the resume line with a brief for that bead" 'the caller answers by spawning again with a brief for the bead `resume:` names'
+hasc "a split's first new bead needs its own owner worktree and brief" 'after a split that bead needs an owner worktree and brief of its own'
+hasc "a spawned merge-state-unknown is answered by the person, not by the same brief" 'Its caller does not spawn again with the same brief, which reaches the same undecided guard'
+hasc "a spawned merge-state-unknown goes to the person through the caller's report" 'it hands the `failed:` line to the person, who types `/dev:implement-task <task-id>` after the caller removes the owner worktree'
 lacks "a story line in the report" '^ *story: '
 lacks "a human: or waiting: line in the report" '^ *(human|waiting): '
 fi

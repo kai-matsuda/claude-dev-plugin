@@ -363,9 +363,10 @@ most three resolutions per landing, a red on a resolved tree to a fresh task
 orchestrator), runs the story gate on the integration branch and delivers it as a
 draft PR. Landings are serial, one per report, so no lock is needed. Spawned per story by
 the epic orchestrator, or the session itself when `/dev:implement-story` is typed in the
-story's repo. The session running `/dev:implement-task` on a standalone task is one too,
-with a frontier of that one task, no story bead and no story gate: the task's branch is
-what it delivers, as a PR opened ready.
+story's repo. The session running `/dev:implement-task` on a standalone task, or the
+subagent running it when spawned with a brief naming its owner worktree, is one too, with a
+frontier of that one task, no story bead and no story gate: the task's branch is what it
+delivers, as a PR opened ready.
 _Avoid_: sub-orchestrator, repo agent, merger, chore orchestrator
 
 **Task orchestrator**:
