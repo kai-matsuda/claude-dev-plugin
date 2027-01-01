@@ -115,6 +115,39 @@ refuses_without "'*.\`x\`'" 'grep -r --include=*.`x` foo .'
 # the quoted rewrite stops at the closing backtick of the substitution it sits in
 refuses_ending "--include='*.md'" 'x=`grep -r foo --include=*.md`'
 refuses_ending "--include='*.md'" 'x=$(grep -r foo --include=*.md)'
+# a value for which a single-quoted rewrite is not certain to mean the same: the refusal names
+# the flag and gives no rewrite. An unquoted ( attaches a group or glob qualifier to the word,
+# so the word is not cut there; alternatives go one per flag, as with a brace list
+refuses "its own flag" 'grep -r --include=*.(md|txt) foo .'
+refuses_without "'*.'" 'grep -r --include=*.(md|txt) foo .'
+refuses "its own flag" 'grep -r --include=(md|txt) foo .'
+refuses_without "--include='" 'grep -r --include=*(.) foo .'
+refuses_without "--include='" 'grep -r --include=*.md(N) foo .'
+refuses_without "--include='" 'grep -r --include=Makefile(N) foo .'
+refuses "--include='*.md'" $'echo a(b)\ngrep -r --include=*.md foo .'
+# a quoted glob character stays literal in the flag, a single-quoted rewrite would make it live
+refuses_without "--include='" 'grep -r --include=\** foo .'
+refuses_without "--include='" 'grep -r --include="*"* foo .'
+refuses_without "--include='" "grep -r --include='?'* foo ."
+# other unquoted characters zsh reads: ~ ^ # } and a substitution
+refuses_without "--include='" 'grep -r --include=*~x foo .'
+refuses_without "--include='" 'grep -r --include=*^x foo .'
+refuses_without "--include='" 'grep -r --include=*.md} foo .'
+refuses_without "--include='" 'grep -r --include=*.$(echo md) foo .'
+refuses_without "--include='" 'grep -r --include="$x"* foo .'
+# a case pattern holding a flag is text, a case body is code
+refuses "--include='*.md'" 'case $1 in a) grep --include=*.md x;; esac'
+refuses "--include='*.md'" 'case $1 in a) :;; esac; grep --include=*.md x'
+refuses "--include='*.md'" 'case a in a) case b in b) :;; esac;; c) grep --include=*.md x;; esac'
+refuses "--include='*.md'" 'case a in a) case b in b) :;; esac; grep --include=*.md x;; esac'
+refuses "--include='*.md'" 'case a in (a) grep --include=*.md x;; esac'
+refuses "--include='*.md'" 'echo "$( (case a in a) :;; esac); grep --include=*.md x)"'
+refuses "--include='*.md'" '( case a in a) :;; esac ); grep --include=*.md x'
+refuses "--include='*.md'" 'x=$( ( (case a in a) :;; esac) ); grep --include=*.md x'
+refuses "--include='*.md'" '( (a); (b) ); grep --include=*.md x'
+refuses "--include='*.md'" 'a=(x $(grep --include=*.md x))'
+# (#i) in a [[ ]] test is a glob flag, not a comment
+refuses "--include='*.md'" '[[ $x = (#i)foo ]] && grep -r --include=*.md a .'
 
 # passed: the quoted forms
 expect 0 "grep -r --include='*.md' foo ."
@@ -170,6 +203,22 @@ refuses "--include='*.md'" $'git commit -m $\'a \\\\\' --include=*.md'   # \\ is
 # passed: a case pattern's ) inside a substitution, and a heredoc delimiter quoted with a space
 expect 0 'echo "$(case a in a) echo "say --include=*.md now";; esac)"'
 expect 0 'echo $(case $x in (a|b) echo "--include=*.md";; *) echo x;; esac)'
+# passed: a case pattern's ) is counted per parenthesis level, not once for the whole scan
+expect 0 'echo "$( (case a in a) echo x;; esac); echo "say --include=*.md now")"'
+expect 0 'echo "$( ( (case a in a) :;; esac) ); echo "say --include=*.md now")"'
+expect 0 'echo "$(( case a in a) :;; esac ); echo "say --include=*.md now")"'
+expect 0 'echo "$(case a in a) case b in b) :;; esac;; esac; echo "say --include=*.md")"'
+expect 0 'echo "$(case a in a) case b in b) :;; esac; echo "say --include=*.md";; esac)"'
+expect 0 'echo "$(case a in (a) echo "say --include=*.md";; esac)"'
+expect 0 'echo "$(case a in a) :;; (b) echo "say --include=*.md";; esac)"'
+# passed: a case pattern holding the flag, with or without the optional (
+expect 0 'case $1 in --include=*) echo y;; esac'
+expect 0 'case $1 in (--include=*|--exclude=*) echo y;; esac'
+expect 0 $'case $1 in\n  a) :;;\n  --include=*.md|--exclude=*.md) echo y;;\nesac'
+# passed: an attached ( is part of the word, and an array literal is still scanned
+expect 0 'f() { ls; }'
+expect 0 'a=(x y); echo "say --include=*.md"'
+expect 0 'echo "$(case a in a) echo x;; esac; x=(a b))" "--include=*.md"'
 expect 0 $'cat <<\'E F\'\ngrep --include=*.md foo\nE F'
 # passed: the brace list written as one flag per alternative, or with the braces outside the quotes
 expect 0 "grep -r --include='*.md' --include='*.txt' foo ."
@@ -206,7 +255,6 @@ expect 0 'echo a#b --include=x'
 
 # the refusal shows the quoted form of the actual flag
 refuses "--include='[ab]?.md'" 'grep -r --include=[ab]?.md foo .'
-refuses 'guard-glob' 'grep -r --include=*.md foo .'
 refuses "--include='*.a'\\''b'" "grep -r --include=*.a\\'b foo ."
 # with two flags the first unquoted one is named
 refuses "--exclude='*.log'" 'grep --include="*.md" --exclude=*.log foo'

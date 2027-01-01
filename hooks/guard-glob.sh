@@ -1,38 +1,51 @@
 #!/usr/bin/env bash
 # PreToolUse hook on Bash (registered in hooks/hooks.json beside guard-rm.sh and guard-cd.sh):
 # refuses a command holding an --include= or --exclude= flag whose value has an unquoted,
-# unescaped glob character (*, ? or [), before it runs. Exit 2 refuses and the stderr line,
-# which shows the quoted form of the flag, reaches the model; exit 0 lets the command through.
+# unescaped glob character (*, ? or [), or an attached ( group, before it runs. Exit 2 refuses
+# and the stderr line, which names the flag and, for a plain value only, shows its quoted form,
+# reaches the model; exit 0 lets the command through.
 # The Bash tool runs zsh, which expands such a word before the command starts and fails the
 # whole call with "no matches found" when nothing matches; nine agents hit it eleven times in
 # INFRA-52 with the written rule in hand (dev-k4ru).
 #
 # The scan reads the command as shell text with nesting: single and double quotes, $'...',
 # backslashes, comments, heredoc bodies (also one inside a substitution), and the code inside
-# $(...), backticks and double-quoted substitutions, which is scanned like the top level (a
-# case pattern's ) between case and esac does not close the substitution).
+# $(...), backticks, double-quoted substitutions, subshells (...) and array literals, which
+# is scanned like the top level. Each parenthesis level keeps its own case state, so the ) that
+# ends a case pattern, an optional ( before it, a case inside a case body and a ) straight
+# after esac close only the level they belong to.
 # Checked: every word of the command, in any position (after |, &&, ;, a newline, in a group
 # or a substitution), that starts with --include= or --exclude= once quotes and backslashes are
-# read, and whose value has a glob character outside quotes and not backslash-escaped, so
+# read, and whose value has a glob character outside quotes and not backslash-escaped, or a (
+# straight after word text (a zsh group or qualifier, as in *.(md|txt) or Makefile(N)), so
 # --include=*."md" is refused and --include="*".md, --include=\*.md and --include=Makefile pass.
-# Skipped, so text quoting the flag passes: quoted text, comments and heredoc bodies (a heredoc
-# body is skipped whether its delimiter is quoted or not, so a substitution in an unquoted
-# body is not scanned), the text of ${...}, $((...)), $[...] and (( ... )) (a substitution
-# inside ${...} is scanned), and the words of a [[ ... ]] test, whose == and =~ read the text
-# as a pattern; only an unquoted [[ in command position (first word, or after if, while, !
-# and the like) opens the test. In a value holding a live $ or backtick the refusal names the
-# flag without a rewrite, since a single-quoted rewrite would freeze the variable; in a value
-# holding an unquoted { it asks for one flag per alternative, since zsh splits a brace list
-# into words and grep does not expand braces.
+# Skipped, so text quoting the flag passes: quoted text, comments, the patterns of a case, and
+# heredoc bodies (a heredoc body is skipped whether its delimiter is quoted or not, so a
+# substitution in an unquoted body is not scanned), the text of ${...}, $((...)), $[...] and
+# (( ... )) (a substitution inside ${...} is scanned), and the words of a [[ ... ]] test, whose
+# == and =~ read the text as a pattern; only an unquoted [[ in command position (first word,
+# or after if, while, !, and the like) opens the test.
+# Rewrite: the refusal prints --flag='value' only when the value has nothing but letters,
+# digits and the characters ._/*?[]!,+@%:=- outside quotes, no quoted glob character and no
+# substitution or variable; then the single-quoted form gives grep the pattern the writer
+# meant. For any other value (a live $ or backtick, a quoted *, ~ ^ # or }, a quoted glob
+# character) it names the flag and gives no rewrite; for a value with an unquoted { or an
+# attached ( group it asks for one flag per alternative, since zsh splits the list into words
+# and grep expands neither.
 # Not checked: the --include *.md form with a space, other flags (--exclude-dir=.work*), and a
 # command string handed to another shell (bash -c "..."), which is quoted text here. Text the
 # scan cannot pair (an unclosed quote, substitution or [[) passes rather than refusing on a
-# guess. The refusal names the first flag found.
+# guess. The refusal names the first flag found. A ( after an env-style name= starts an array
+# literal, which is scanned, not a group.
 # Known misreads: a << outside $((...)), (( ... )) and $[...] that is not a heredoc, as in
 # let x=1<<2, is read as one, so a bad flag on a later line passes (the lines up to a line equal
-# to its delimiter are skipped, or all of them when none is); a [[ test after an env
-# assignment or another word that is not a keyword (X=1 [[ $a == --include=*.md ]]) is read as
-# plain arguments, so its pattern is refused.
+# to its delimiter are skipped, or all of them when none is); a heredoc whose operator and the
+# closing ) of its subshell or substitution share a line has its body scanned; a [[ test after
+# an env assignment or another word that is not a keyword (X=1 [[ $a == --include=*.md ]]) is
+# read as plain arguments, so its pattern is refused; so is a flag after noglob, which turns
+# the expansion off; a ( inside a quoted word inside an attached group is not paired.
+# Scan time is linear in the command for a long double-quoted or single-quoted string and
+# quadratic (about 5 s at 400 KB) for one long heredoc line, $'...' string or unquoted word.
 # Tests: scripts/test-guard-glob.sh.
 # Only the Bash tool is checked; input the hook cannot read passes, so a missing jq or awk
 # never blocks every command.
@@ -47,17 +60,21 @@ cmd=$(jq -r 'select(.tool_name == "Bash") | .tool_input.command | strings // emp
 awk '
 # end_word: refuse the word built so far when it is a flag with an unquoted glob; returns the
 # new [[ state, which an unquoted "[[" in command position (cmdpos) opens and an unquoted "]]"
-# closes. brace: the word has an unquoted "{"
-function end_word(lit, lastglob, inword, inbrk, quoted, cmdpos, brace,   flag, value, how) {
+# closes. brace: the word has an unquoted "{", which zsh expands into separate words. wparen: a
+# "(" is attached to the word, a glob group or qualifier that zsh expands. unsafe: the word has
+# something a single-quoted rewrite would change, so the refusal gives no rewrite (an unquoted
+# character other than a letter, digit or one of ._/*?[]!,+@%:=-; a substitution or variable; a
+# quoted glob character)
+function end_word(lit, lastglob, inword, inbrk, quoted, cmdpos, brace, wparen, unsafe,   flag, value, how, list) {
   if (!inword || refused) return inbrk
   if (lit == "[[" && !quoted && cmdpos) return 1
   if (lit == "]]" && !quoted) return 0
   if (inbrk) return inbrk
   flag = substr(lit, 1, 10)
-  if ((flag == "--include=" || flag == "--exclude=") && lastglob > 10) {
-    value = substr(lit, 11)
-    if (brace) how = "quote the glob characters of the value and give each {a,b} alternative its own flag, since zsh splits a brace list into separate words and grep does not expand braces"
-    else if (index(value, "$") || index(value, "`")) how = "quote the glob characters of the value"
+  if ((flag == "--include=" || flag == "--exclude=") && (lastglob > 10 || wparen)) {
+    value = substr(lit, 11); list = brace || wparen
+    if (list) how = "quote the glob characters of the value and give each {a,b} or (a|b) alternative its own flag, since zsh expands the list into separate words and grep expands neither"
+    else if (unsafe) how = "quote the glob characters of the value"
     else {
       gsub(/\047/, "\047\\\047\047", value)
       how = "quote it as " flag "\047" value "\047"
@@ -165,53 +182,75 @@ function heredoc_word(   d, c) {
   i--
   return d
 }
+# hasglob: the text holds a glob character
+function hasglob(s) { return index(s, "*") || index(s, "?") || index(s, "[") }
 # scan_code: shell code from index i up to the closer (")" or a backtick) or the end when the
-# closer is empty; leaves i on the closer
-function scan_code(closer,   c, nx, lit, inword, lastglob, inbrk, depth, base, j, s, quoted, brace, cmdpos, casedepth) {
-  base = nhd; lit = ""; inword = 0; lastglob = 0; inbrk = 0; depth = 0
-  quoted = 0; brace = 0; cmdpos = 1; casedepth = 0
+# closer is empty; leaves i on the closer. Each call is one parenthesis level and keeps its own
+# case state cs, one letter per open case: w (before its "in"), p (reading patterns) or b (in a
+# body); a ( that opens a subshell or array starts a new level, so the ) ending a pattern and an
+# esac are only ever matched against the cases of their own level
+function scan_code(closer,   c, nx, lit, inword, lastglob, inbrk, base, j, d, s, t, quoted, brace, cmdpos, cs, top, unsafe, wparen) {
+  base = nhd; lit = ""; inword = 0; lastglob = 0; inbrk = 0
+  quoted = 0; brace = 0; cmdpos = 1; cs = ""; unsafe = 0; wparen = 0
   for (; i <= n && !refused; i++) {
     c = ch[i]
     if (closer == "`" && c == "`") break
-    if (closer == ")" && c == ")" && depth == 0 && (casedepth == 0 || (cmdpos && !quoted && lit == "esac"))) break
+    if (closer == ")" && c == ")" && !inbrk && (cs == "" || (length(cs) == 1 && cmdpos && !quoted && lit == "esac"))) break
     if (c == "\\") {
       nx = ch[i + 1]; i++
-      if (nx != "\n") { lit = lit nx; inword = 1; quoted = 1 }
+      if (nx != "\n") {
+        lit = lit nx; inword = 1; quoted = 1
+        if (nx != "" && hasglob(nx)) unsafe = 1
+      }
     } else if (c == "\047") {
       inword = 1; quoted = 1; s = i + 1
       for (i++; i <= n && ch[i] != "\047"; i++);
-      lit = lit substr(buf, s, i - s)
+      t = substr(buf, s, i - s); lit = lit t
+      if (hasglob(t)) unsafe = 1
     } else if (c == "\"") {
-      inword = 1; quoted = 1; lit = lit parse_dq()
+      inword = 1; quoted = 1; t = parse_dq(); lit = lit t
+      if (hasglob(t) || index(t, "$") || index(t, "`")) unsafe = 1
     } else if (c == "$" && ch[i + 1] == "\047") {
-      inword = 1; quoted = 1
+      inword = 1; quoted = 1; unsafe = 1
       for (i += 2; i <= n && ch[i] != "\047"; i++) { if (ch[i] == "\\") i++; lit = lit ch[i] }
     } else if (c == "$" && is_open(ch[i + 1])) {
-      inword = 1; lit = lit parse_dollar(0)
+      inword = 1; unsafe = 1; lit = lit parse_dollar(0)
     } else if (c == "$") {
-      inword = 1; lit = lit c; nx = ch[i + 1]
+      inword = 1; unsafe = 1; lit = lit c; nx = ch[i + 1]
       if (nx ~ /[*@#?!$-]/) { lit = lit nx; i++ }
     } else if (c == "`") {
-      inword = 1; i++; scan_code("`"); lit = lit "`..`"
+      inword = 1; unsafe = 1; i++; scan_code("`"); lit = lit "`..`"
+    } else if (c == "(" && inword && lit !~ /^[A-Za-z_][A-Za-z0-9_]*\+?=$/) {
+      # a ( straight after word text is a glob group or qualifier of the word, as in *.(md|txt)
+      d = 1
+      for (j = i + 1; j <= n && d > 0; j++) { if (ch[j] == "(") d++; else if (ch[j] == ")") d-- }
+      lit = lit substr(buf, i, j - i); i = j - 1; wparen = 1; unsafe = 1
     } else if (index(" \t\n;&|<>()", c) > 0) {
-      inbrk = end_word(lit, lastglob, inword, inbrk, quoted, cmdpos, brace)
+      top = substr(cs, length(cs), 1)
+      if (top != "p") inbrk = end_word(lit, lastglob, inword, inbrk, quoted, cmdpos, brace, wparen, unsafe)
       if (inword) {
-        if (cmdpos && !quoted) {
-          if (lit == "case") casedepth++
-          else if (lit == "esac" && casedepth > 0) casedepth--
+        if (!quoted) {
+          if (top == "w" && lit == "in") cs = substr(cs, 1, length(cs) - 1) "p"
+          else if (cmdpos && top != "p" && lit == "case") cs = cs "w"
+          else if (cmdpos && lit == "esac" && cs != "") cs = substr(cs, 1, length(cs) - 1)
         }
         if (quoted || index(" if then do else elif while until ! time { ", " " lit " ") == 0) cmdpos = 0
       }
-      lit = ""; inword = 0; lastglob = 0; quoted = 0; brace = 0
+      lit = ""; inword = 0; lastglob = 0; quoted = 0; brace = 0; unsafe = 0; wparen = 0
       if (c == "\n") {
         cmdpos = 1
         if (nhd > base) i = skip_bodies(base, i)
-      } else if (c == ";" || c == "|" || (c == "&" && ch[i - 1] != ">" && ch[i - 1] != "<")) cmdpos = 1
+      } else if (c == ";") {
+        cmdpos = 1
+        nx = ch[i + 1]
+        if (cs != "" && (nx == ";" || nx == "&" || nx == "|")) { i++; cs = substr(cs, 1, length(cs) - 1) "p" }
+      } else if (c == "|" || (c == "&" && ch[i - 1] != ">" && ch[i - 1] != "<")) cmdpos = 1
       else if (c == "(") {
-        if (ch[i + 1] == "(" && (j = arith_end(i + 2)) > 0) i = j
-        else { depth++; cmdpos = 1 }
+        if (top == "p") cmdpos = 0
+        else if (ch[i + 1] == "(" && (j = arith_end(i + 2)) > 0) i = j
+        else if (!inbrk) { i++; scan_code(")"); cmdpos = 1 }
       } else if (c == ")") {
-        if (depth > 0) depth--
+        if (top == "p") cs = substr(cs, 1, length(cs) - 1) "b"
         cmdpos = 1
       } else if (c == "<") {
         if (ch[i + 1] == "<" && ch[i + 2] == "<") i += 2
@@ -223,15 +262,16 @@ function scan_code(closer,   c, nx, lit, inword, lastglob, inbrk, depth, base, j
           hd[nhd] = heredoc_word()
         }
       }
-    } else if (c == "#" && !inword) {
+    } else if (c == "#" && !inword && !(inbrk && ch[i - 1] == "(")) {
       while (i < n && ch[i + 1] != "\n") i++
     } else {
       if (c == "*" || c == "?" || c == "[") lastglob = length(lit) + 1
       else if (c == "{") brace = 1
+      if (c !~ /[A-Za-z0-9]/ && index("._/*?[]!,+@%:=-", c) == 0) unsafe = 1
       lit = lit c; inword = 1
     }
   }
-  inbrk = end_word(lit, lastglob, inword, inbrk, quoted, cmdpos, brace)
+  inbrk = end_word(lit, lastglob, inword, inbrk, quoted, cmdpos, brace, wparen, unsafe)
   nhd = base
 }
 { buf = buf $0 "\n" }
