@@ -3,8 +3,9 @@
 # passed as an --include= or --exclude= flag. The Bash tool runs zsh, which expands the glob
 # before the command starts and fails the whole call when nothing matches (dev-k4ru, INFRA-52).
 # Each case feeds the hook the tool-input JSON Claude Code sends and asserts the exit code: 2
-# refuses the command before it runs, 0 lets it through. Every refusal case also reads the
-# message for the flag it names. The cases with no jq or no awk on the PATH run the hook under
+# refuses the command before it runs, 0 lets it through. A refuses row also reads the message
+# for the text it names, a refuses_without row for a text it must not hold and a refuses_ending
+# row for the text it ends with. The cases with no jq or no awk on the PATH run the hook under
 # a PATH that holds only bash, cat and the other tool.
 # Usage: scripts/test-guard-glob.sh
 set -uo pipefail
@@ -25,27 +26,23 @@ expect() {
 }
 # refusal_msg <command>: the text the hook prints to stderr for that command
 refusal_msg() { "$hook" <<<"$(tool_json Bash "$1")" 2>&1 >/dev/null; }
-# expect_msg <command> <expected substring>: the refusal holds the substring
-expect_msg() {
-  local msg; msg=$(refusal_msg "$1")
-  if [[ $msg == *"$2"* ]]; then echo "ok   message holds $2"; else echo "FAIL message for $1 lacks $2: $msg"; fails=$((fails+1)); fi
+# refusal_check <holds|lacks|ends> <text> <command>: exit 2, and the message holds the text,
+# lacks it, or ends with it
+refusal_check() {
+  local rc msg shown ok=0; rc=$(hook_rc Bash "$3"); msg=$(refusal_msg "$3"); shown=${3//$'\n'/\\n}
+  case $1 in
+    holds) [[ $msg == *"$2"* ]] && ok=1 ;;
+    lacks) [[ $msg != *"$2"* ]] && ok=1 ;;
+    ends)  [[ $msg == *"$2" ]] && ok=1 ;;
+  esac
+  if [ "$rc" = 2 ] && [ "$ok" = 1 ]; then echo "ok   refused, message $1 $2: $shown"; else echo "FAIL exit $rc, want 2 with the message to $1 $2 (message: $msg): $shown"; fails=$((fails+1)); fi
 }
-
-# refuses <substring of the refusal> <command>: exit 2, and the message holds the substring
-refuses() {
-  local rc msg shown; rc=$(hook_rc Bash "$2"); msg=$(refusal_msg "$2"); shown=${2//$'\n'/\\n}
-  if [ "$rc" = 2 ] && [[ $msg == *"$1"* ]]; then echo "ok   refused, names $1: $shown"; else echo "FAIL exit $rc, want 2 naming $1 (message: $msg): $shown"; fails=$((fails+1)); fi
-}
-# refuses_without <substring> <command>: exit 2, and the message lacks the substring
-refuses_without() {
-  local rc msg shown; rc=$(hook_rc Bash "$2"); msg=$(refusal_msg "$2"); shown=${2//$'\n'/\\n}
-  if [ "$rc" = 2 ] && [[ $msg != *"$1"* ]]; then echo "ok   refused, without $1: $shown"; else echo "FAIL exit $rc, want 2 without $1 (message: $msg): $shown"; fails=$((fails+1)); fi
-}
-# refuses_ending <suffix> <command>: exit 2, and the message ends with the suffix
-refuses_ending() {
-  local rc msg shown; rc=$(hook_rc Bash "$2"); msg=$(refusal_msg "$2"); shown=${2//$'\n'/\\n}
-  if [ "$rc" = 2 ] && [[ $msg == *"$1" ]]; then echo "ok   refused, ends $1: $shown"; else echo "FAIL exit $rc, want 2 ending $1 (message: $msg): $shown"; fails=$((fails+1)); fi
-}
+# refuses <text the message holds> <command>
+refuses() { refusal_check holds "$1" "$2"; }
+# refuses_without <text the message lacks> <command>
+refuses_without() { refusal_check lacks "$1" "$2"; }
+# refuses_ending <suffix> <command>
+refuses_ending() { refusal_check ends "$1" "$2"; }
 
 # refused: an unquoted glob in either flag
 refuses "--include='*.md'" 'grep -r --include=*.md foo .'
@@ -55,7 +52,13 @@ refuses "--include='*.md'" 'grep -r --include=*.md --exclude=*.tmp foo .'
 refuses "--include='?.md'" 'grep -r --include=?.md foo .'
 refuses "--include='[ab].md'" 'grep -r --include=[ab].md foo .'
 refuses "--exclude='file?.txt'" 'grep -r --exclude=file?.txt foo .'
-refuses "--include='*.{md,txt}'" 'grep -r --include=*.{md,txt} foo .'
+# a brace list: grep does not expand braces and zsh splits them into words, so no single-quoted
+# rewrite works; the message asks for one flag per alternative
+refuses "--include=*.{md,txt}" 'grep -r --include=*.{md,txt} foo .'
+refuses "its own flag" 'grep -r --include=*.{md,txt} foo .'
+refuses_without "'*.{md,txt}'" 'grep -r --include=*.{md,txt} foo .'
+# a quoted brace is literal text, so the single-quoted rewrite is right
+refuses "--include='*.{md,txt}'" "grep -r --include=*.'{md,txt}' foo ."
 # partly quoted: the unquoted part still expands
 refuses "--include='*.md'" 'grep -r --include=*."md" foo .'
 refuses "--include='*.md'" 'grep -r "--include="*.md foo .'
@@ -88,6 +91,23 @@ refuses "--include='*.md'" $'echo $((1<<2))\ngrep -r --include=*.md foo .'
 refuses "--include='*.md'" $'(( x = 1 << 2 ))\ngrep -r --include=*.md foo .'
 refuses "--include='*.md'" $'echo "$((1<<2))"\ngrep -r --include=*.md foo .'
 refuses "--include='*.md'" $'((a); (b))\ngrep -r --include=*.md foo .'
+refuses "--include='*.md'" $'echo $[1<<2]\ngrep -r --include=*.md foo .'
+# a heredoc delimiter quoted with a space ends at its own line, so a later line is scanned
+refuses "--include='*.md'" $'cat <<\'E F\'\n--include=*.md\nE F\ngrep -r --include=*.md foo .'
+# a quoted [[ is an argument, not the test keyword, so a later flag is still scanned
+refuses "--include='*.md'" "grep -rF '[[' --include=*.md ."
+refuses "--include='*.md'" 'grep -rF "[[" --include=*.md .'
+refuses "--include='*.md'" 'grep -rF \[[ --include=*.md .'
+refuses "--include='*.md'" 'echo [[ ; grep --include=*.md a'
+refuses "--include='*.md'" $'grep -n \'[[\' a.sh; grep -r --include=*.md foo .'
+refuses "--include='*.md'" $'echo [[\ngrep -r --include=*.md foo .'
+# an apostrophe inside ${...} in double quotes is literal, so it opens no string
+refuses "--include='*.md'" $'echo "${x:-it\'s}"; grep -r --include=*.md foo .'
+refuses "--include='*.md'" $'echo ${x:-\'a b\'}; grep -r --include=*.md foo .'
+# a bare ) of a case pattern does not end the enclosing $(...)
+refuses "--include='*.md'" 'echo "$(case a in a) grep --include=*.md x;; esac)"'
+refuses "--include='*.md'" 'echo "$(case a in a) :;; esac; grep --include=*.md x)"'
+refuses "--include='*.md'" $'echo "$(case a in a) :;; esac)"\ngrep --include=*.md x'
 # a live variable in the value: no single-quoted rewrite, which would freeze the variable
 refuses "guard-glob" 'grep -r --include=*.$ext foo .'
 refuses_without "'*.\$ext'" 'grep -r --include=*.$ext foo .'
@@ -147,8 +167,21 @@ expect 0 'echo `echo "say --include=*.md"`'
 expect 0 $'echo $\'say --include=*.md\''
 expect 0 $'git commit -m $\'it\\\'s --include=*.md now\''
 refuses "--include='*.md'" $'git commit -m $\'a \\\\\' --include=*.md'   # \\ is a backslash; the string ends at the next quote
+# passed: a case pattern's ) inside a substitution, and a heredoc delimiter quoted with a space
+expect 0 'echo "$(case a in a) echo "say --include=*.md now";; esac)"'
+expect 0 'echo $(case $x in (a|b) echo "--include=*.md";; *) echo x;; esac)'
+expect 0 $'cat <<\'E F\'\ngrep --include=*.md foo\nE F'
+# passed: the brace list written as one flag per alternative, or with the braces outside the quotes
+expect 0 "grep -r --include='*.md' --include='*.txt' foo ."
+expect 0 "grep -r --include='*.'{md,txt} foo ."
+# passed: an apostrophe inside ${...} in double quotes, and a [[ test after if, !, && or a newline
+expect 0 $'echo "${x:-it\'s --include=*.md}" "$(echo \'--include=*.md\')"'
+expect 0 'if [[ $a == --include=*.md ]]; then ls; fi'
+expect 0 '! [[ $a == --include=*.md ]]'
+expect 0 $'ls\n[[ $a == --include=*.md ]]'
 # passed: arithmetic holding <<, and ${...} holding a ? or a glob
 expect 0 'echo $((1<<2))'
+expect 0 'echo $[1<<2] --include=Makefile'
 expect 0 '(( x = 1 << 2 ))'
 expect 0 $'echo $((1<<2)) --include=Makefile\nls'
 expect 0 'grep -r --include=${x:?} foo .'
@@ -172,15 +205,11 @@ expect 0 "cat <<< 'grep --include=*.md'"
 expect 0 'echo a#b --include=x'
 
 # the refusal shows the quoted form of the actual flag
-expect_msg 'grep -r --include=*.md foo .' "--include='*.md'"
-expect_msg 'grep -r --exclude=*.log foo .' "--exclude='*.log'"
-expect_msg 'grep -r --include=[ab]?.md foo .' "--include='[ab]?.md'"
-expect_msg 'grep -r --include=*."md" foo .' "--include='*.md'"
-expect_msg 'grep -r --include=*.{md,txt} foo .' "--include='*.{md,txt}'"
-expect_msg 'grep -r --include=*.md foo .' 'guard-glob'
-expect_msg "grep -r --include=*.a\\'b foo ." "--include='*.a'\\''b'"
+refuses "--include='[ab]?.md'" 'grep -r --include=[ab]?.md foo .'
+refuses 'guard-glob' 'grep -r --include=*.md foo .'
+refuses "--include='*.a'\\''b'" "grep -r --include=*.a\\'b foo ."
 # with two flags the first unquoted one is named
-expect_msg 'grep --include="*.md" --exclude=*.log foo' "--exclude='*.log'"
+refuses "--exclude='*.log'" 'grep --include="*.md" --exclude=*.log foo'
 
 # input the hook cannot read passes, as with the other guards
 expect 0 ''
@@ -200,12 +229,22 @@ fx_check "with jq and awk the fixture command is refused" test "$(hook_rc Bash '
 fx_check "without jq on the PATH the command passes" test "$(PATH=$sandbox/no-jq "$hook" <<<"$bad_json" >/dev/null 2>&1; echo $?)" = 0
 fx_check "without awk on the PATH the command passes" test "$(PATH=$sandbox/no-awk "$hook" <<<"$bad_json" >/dev/null 2>&1; echo $?)" = 0
 
-# scan time grows linearly with one long line: 400 KB of words finishes in a few seconds
-long_cmd="echo $(printf 'word %.0s' $(seq 1 80000))--include=*.md"
+# scan time: 400 KB in one line of words, in one double-quoted string and in one single-quoted
+# string each finish in under 4 seconds on an awk that copies a string on each append (the
+# timing bound is a guard against a quadratic scan, not a promise on a slow machine)
+words=$(printf 'word %.0s' $(seq 1 80000))
 start=$SECONDS
-long_rc=$(hook_rc Bash "$long_cmd")
-fx_check "a 400 KB line is scanned and its flag refused" test "$long_rc" = 2
-fx_check "a 400 KB line is scanned in under 4 seconds" test $((SECONDS - start)) -lt 4
+long_rc=$(hook_rc Bash "echo ${words}--include=*.md")
+fx_check "a 400 KB line of words is scanned and its flag refused" test "$long_rc" = 2
+fx_check "a 400 KB line of words is scanned in under 4 seconds" test $((SECONDS - start)) -lt 4
+start=$SECONDS
+long_rc=$(hook_rc Bash "echo \"$words\"; grep --include=*.md x")
+fx_check "a 400 KB double-quoted string is scanned and the flag after it refused" test "$long_rc" = 2
+fx_check "a 400 KB double-quoted string is scanned in under 4 seconds" test $((SECONDS - start)) -lt 4
+start=$SECONDS
+long_rc=$(hook_rc Bash "echo '$words'; grep --include=*.md x")
+fx_check "a 400 KB single-quoted string is scanned and the flag after it refused" test "$long_rc" = 2
+fx_check "a 400 KB single-quoted string is scanned in under 4 seconds" test $((SECONDS - start)) -lt 4
 
 hooks_json=$repo_root/hooks/hooks.json
 fx_check "hooks.json runs guard-glob on Bash before tool use, through the plugin root" jq -e '

@@ -1801,7 +1801,7 @@ hasc "commit example: the Claude-Session trailer line" "$pin_trailer_claude_sess
 lacksw "no blank line between the commit example's trailers" "  (${pin_trailer_refs%%:*}|${pin_trailer_co_authored_by%%:*}|${pin_trailer_claude_session%%:*}):"
 # the shell-commands discipline and the pointer back at the preflight kept in the orchestration doc
 hasc "the -C discipline" 'This section binds every session and subagent'
-# a glob passed as a flag is quoted, and guard-glob.sh refuses one that is not (dev-elkb, dev-k4ru)
+# a glob passed as a flag is quoted, and guard-glob.sh refuses an unquoted --include= or --exclude= glob (dev-elkb, dev-k4ru)
 sec_has "## Shell commands" "a glob passed as a flag is quoted" "**Quote a glob passed as a flag.** Write \`--include='*.md'\`"
 sec_has "## Shell commands" "the quoting rule names the hook that refuses an unquoted glob" 'hooks/guard-glob.sh'
 hasc "the preflight stays in the orchestration doc" 'The working-directory preflight stays in `orchestration.md`'
