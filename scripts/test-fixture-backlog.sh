@@ -4,9 +4,9 @@
 # The seam is a subagent run, which a script cannot spawn, so the test has steps (seed, then assert),
 # one fixture per case under `.fixtures/test-backlog-<case>` (under $FIXTURE_BASE when set, where make
 # check's test-fixture-brief-tree.sh seeds each case unattended):
-#   `scripts/test-fixture-backlog.sh seed <case>`     build the fixture, record its state, print the brief
-#   `scripts/test-fixture-backlog.sh assert <case>`   check the saved report and the state it left
-#   `scripts/test-fixture-backlog.sh`                 assert every case whose fixture is seeded and run
+#   scripts/test-fixture-backlog.sh seed <case>     build the fixture, record its state, print the brief
+#   scripts/test-fixture-backlog.sh assert <case>   check the saved report and the state it left
+#   scripts/test-fixture-backlog.sh                 assert every case whose fixture is seeded and run
 # Cases:
 #   plan   typed in consumer alone (a repo session) with eleven ids, the plan declined: two tasks that
 #          change one function, where the higher priority has the later id; one task in another file;

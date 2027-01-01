@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Tests for `scripts/backlog-plan.sh`, the script that computes the task graph of a repo's standalone
-# tasks: each case feeds it records on stdin and reads only its output lines and exit status. No
-# agent, beads database, git remote or forge is involved.
-# Usage: `scripts/test-backlog-plan-script.sh`
+# Tests for scripts/backlog-plan.sh, the script that computes the backlog's task graph: each case
+# feeds it records on stdin and reads only its output lines and exit status. No agent, beads
+# database, git remote or forge is involved.
+# Usage: scripts/test-backlog-plan-script.sh
 set -uo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 source "$repo_root/scripts/fixture-test-lib.sh"   # fx_check, fx_eq, fx_report_fails
