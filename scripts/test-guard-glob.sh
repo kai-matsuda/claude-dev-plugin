@@ -148,6 +148,22 @@ refuses "--include='*.md'" '( (a); (b) ); grep --include=*.md x'
 refuses "--include='*.md'" 'a=(x $(grep --include=*.md x))'
 # (#i) in a [[ ]] test is a glob flag, not a comment
 refuses "--include='*.md'" '[[ $x = (#i)foo ]] && grep -r --include=*.md a .'
+# a function definition: the empty () is no glob group, and its body is code in command position
+refuses "--include='*.md'" 'f()(grep -r --include=*.md a .); f'
+refuses "--include='*.md'" 'f() { grep -r --include=*.md a .; }; f'
+refuses "--include='*.md'" 'f(){ grep -r --include=*.md a .; }; f'
+refuses "--include='*.md'" 'function f { grep -r --include=*.md a .; }; f'
+refuses "--include='*.md'" 'function f() { grep -r --include=*.md a .; }; f'
+refuses "--include='*.md'" 'f() grep -r --include=*.md a .'
+refuses "--include='*.md'" 'echo "$(f() { :; }; grep -r --include=*.md a .)"'
+# a ) straight after ]] closes the substitution it sits in
+refuses "--include='*.md'" 'echo "$([[ -f x ]])"; grep -r --include=*.md a .'
+refuses "--include='*.md'" 'echo $([[ -f x ]]); grep -r --include=*.md a .'
+refuses "--include='*.md'" '( [[ -f x ]]); grep -r --include=*.md a .'
+# =(...) is a process substitution, whose body is code
+refuses "--include='*.md'" 'diff =(grep -r --include=*.md a .) b'
+# a comment inside backticks ends at the closing backtick
+refuses "--include='*.md'" $'x=`echo # it\'s`; grep -r --include=*.md a .'
 
 # passed: the quoted forms
 expect 0 "grep -r --include='*.md' foo ."
@@ -199,8 +215,24 @@ expect 0 'echo `echo "say --include=*.md"`'
 # passed: $'...' strings, also holding an escaped quote
 expect 0 $'echo $\'say --include=*.md\''
 expect 0 $'git commit -m $\'it\\\'s --include=*.md now\''
-refuses "--include='*.md'" $'git commit -m $\'a \\\\\' --include=*.md'   # \\ is a backslash; the string ends at the next quote
-# passed: a case pattern's ) inside a substitution, and a heredoc delimiter quoted with a space
+# refused: in $'...' an escaped backslash is a backslash, so the string ends at the next quote
+refuses "--include='*.md'" $'git commit -m $\'a \\\\\' --include=*.md'
+# passed: a function definition, whose body opens with a keyword or a [[ test, in each spelling
+expect 0 'f() { [[ $1 == --include=* ]] && echo y; }; f --include=a'
+expect 0 'f(){ [[ $1 == --include=* ]] && echo y; }; f --include=a'
+expect 0 'f () { [[ $1 == --include=* ]] && echo y; }; f --include=a'
+expect 0 'function f { [[ $1 == --include=* ]] && echo y; }; f --include=a'
+expect 0 'function f() { [[ $1 == --include=* ]] && echo y; }; f --include=a'
+expect 0 'f() { case $1 in --include=*) echo y;; esac; }; f --include=a'
+expect 0 'f(){ case $1 in --include=*) echo y;; esac; }; f --include=a'
+expect 0 'function f { case $1 in --include=*) echo y;; esac; }; f --include=a'
+expect 0 '1f() { [[ $1 == --include=* ]]; }; "f"() { [[ $1 == --include=* ]]; }'
+expect 0 $'f() {\n  [[ $1 == --include=* ]]\n}\nf --include=a'
+expect 0 'echo "$(f() { case a in a) echo x;; esac; }; echo "say --include=*.md now")"'
+# passed: a ) straight after ]] closes its substitution
+expect 0 'x="$(cd a && [[ -f x ]])" && git commit -m "quote --include=*.md"'
+expect 0 'echo "$([[ -f x ]])" "say --include=*.md"'
+# passed: a case pattern's ) inside a substitution
 expect 0 'echo "$(case a in a) echo "say --include=*.md now";; esac)"'
 expect 0 'echo $(case $x in (a|b) echo "--include=*.md";; *) echo x;; esac)'
 # passed: a case pattern's ) is counted per parenthesis level, not once for the whole scan
@@ -215,10 +247,11 @@ expect 0 'echo "$(case a in a) :;; (b) echo "say --include=*.md";; esac)"'
 expect 0 'case $1 in --include=*) echo y;; esac'
 expect 0 'case $1 in (--include=*|--exclude=*) echo y;; esac'
 expect 0 $'case $1 in\n  a) :;;\n  --include=*.md|--exclude=*.md) echo y;;\nesac'
-# passed: an attached ( is part of the word, and an array literal is still scanned
+# passed: a function definition holding no flag, and an array literal, which is scanned as code
 expect 0 'f() { ls; }'
 expect 0 'a=(x y); echo "say --include=*.md"'
 expect 0 'echo "$(case a in a) echo x;; esac; x=(a b))" "--include=*.md"'
+# passed: a heredoc delimiter quoted with a space ends at its own line
 expect 0 $'cat <<\'E F\'\ngrep --include=*.md foo\nE F'
 # passed: the brace list written as one flag per alternative, or with the braces outside the quotes
 expect 0 "grep -r --include='*.md' --include='*.txt' foo ."
