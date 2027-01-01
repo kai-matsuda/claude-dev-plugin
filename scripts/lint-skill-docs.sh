@@ -1906,6 +1906,14 @@ f=$gate_f
 if doc 6 "/triage" "$skills/triage/SKILL.md"; then
 hasc "/triage cites the tracker doc's \"Has a database\" rule" "$pin_cite_has_a_database_rule"
 hasc "/triage hands a standalone task to implement-task" "$pin_implement_task_id in the owner repo"
+# two or more ready-for-agent tasks routed to one repo name the command typed in that repo, which
+# refuses at a workspace root and plans every ready-for-agent standalone task bd ready shows there;
+# a ready-for-human task does not count; the one-task line keeps implement-task and bd -C ready (dev-wqb5)
+hasc "/triage names implement-backlog for two or more ready-for-agent tasks routed to one repo" '`ready-for-agent` tasks to the same repo, type `/dev:implement-backlog` in that repo'
+hasc "/triage says implement-backlog refuses at a workspace root, and names the one-task fallback there" 'It refuses at a workspace root; there, type `/dev:implement-task <id>` once per task.'
+hasc "/triage says implement-backlog plans every ready standalone task bd ready lists there" 'It plans every `ready-for-agent` standalone task that `bd ready` lists there,'
+hasc "/triage says the plan is one confirmed plan, and ready-for-human tasks do not count toward the two" 'from one confirmed plan. `ready-for-human` tasks do not count toward the two.'
+hasc "/triage keeps the bd -C ready frontier pointer with implement-task" '`bd -C <repo> ready` to see that repo'"'"'s frontier.'
 # the bead it routes is a task, and its body follows the issue template /dev:story-to-tasks
 # holds, not the retired to-tickets one (dev-b8d.1 story review 1)
 hasc "/triage creates a standalone task" 'a standalone task (`--type task`'
