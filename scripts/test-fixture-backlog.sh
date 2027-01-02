@@ -15,21 +15,25 @@
 #   run    typed in consumer alone with three ids, the plan confirmed: two tasks in files of their own,
 #          and a third natively blocked by one of them. Consumer has no remote, so a delivery is a local
 #          branch, and nothing merges it: the third task waits
-#   closed typed in consumer alone with no ids, the plan declined: one open task that changes a function,
-#          a closed standalone task whose open PR (a branch, with no forge) changes it too, and a closed
-#          story's task whose open PR changes another file. Only the open task is a candidate, and the
-#          closed task's PR still orders it. With no forge no PR reads as conflicted, so this case covers
-#          what a bare run must not add; a conflicted PR's joining the plan needs a forge, which no fixture
-#          has, and is pinned in the skill text by lint-skill-docs.sh section 20
-# The plan assert reads the beads, HEAD, refs, worktrees and working tree of all three repos. It cannot
-# tell a plan made with prediction agents from one whose session, with no Agent tool, predicted by
-# itself: the run's final message says which it was. No case makes a prediction agent fail.
+#   closed typed in consumer alone with no ids, the plan declined, on a GitHub origin with no network
+#          whose gh is a stub the brief names (forge/gh beside the fixture, answering from the repo's
+#          real branches, so a PR reads as conflicted when git cannot merge it into main). One open task
+#          that changes a function, and four open PRs: a clean one of a closed standalone task that
+#          changes that function too, a conflicted one of another closed standalone task, a conflicted
+#          one of a closed story's task, and a conflicted one of a branch with no task bead. The open
+#          task and the conflicted standalone task are candidates, the latter as a branch update; the
+#          clean PR of a closed task still orders the open task; the story's task and the PR with no
+#          task bead are not added
+# The plan and closed asserts read the report, and the beads, HEAD, refs, worktrees and working tree of
+# the repos they name. They cannot tell a plan made with prediction agents from one whose session, with
+# no Agent tool, predicted by itself: the run's final message says which it was. No case makes a
+# prediction agent fail.
 # The run assert builds each delivered branch and runs it, so a bead closed over missing code fails. It
 # cannot tell who wrote the code: the brief has the run name every agent it spawned, and whoever drives
 # the case checks that against the transcript. No case makes a task fail or cuts an agent off.
 # The run case is owed at a task gate (the orchestration doc's Owed run). A runner too deep fails
 # the assert: that says the case was run too deep, not that the skill is wrong.
-# Both briefs carry fx_tree_line, which tells the agents to follow this tree's skills, not the installed
+# Every brief carries fx_tree_line, which tells the agents to follow this tree's skills, not the installed
 # plugin's copy. That the brief carries it is tested by test-fixture-brief-tree.sh; that an agent obeys
 # it is for whoever drives the case to check in the transcript.
 set -uo pipefail
@@ -43,7 +47,7 @@ home_of() { echo consumer; }
 # Everything in <repo>... that a run with no business there must leave alone, less what every case
 # writes at the root and <own file>, the root files this case alone writes.
 state() { # "<own file> ..." <repo>...
-  local r f skip=(':!.beads' ':!report.txt' ':!seed')
+  local r f skip=(':!.beads' ':!report.txt' ':!seed' ':!forge')
   for f in $1; do skip+=(":!$f"); done
   shift
   for r in "$@"; do
@@ -65,7 +69,7 @@ mk() { # <title> <body> <bd create args...>   prints the new bead id
 by_title() { fx_one consumer ".title==\"$1\""; }   # <title>   prints the bead id
 unknown_id=consumer-nosuchbead
 
-# The modules both cases' tasks change.
+# The modules the cases' tasks change.
 write_modules() { # <home>
   cat > "$1/src/initial.rs" <<'T'
 pub fn initial(text: &str) -> Option<char> {
@@ -100,6 +104,22 @@ following it. Wherever it says \${CLAUDE_PLUGIN_ROOT} or <plugin root>, that is 
   another repo.
 T
   fx_tree_line
+}
+
+# What a case whose plan is declined asks of the run, after the command it was typed as.
+decline_brief() {
+  cat <<T
+- No person is present. Where the skill shows the plan, write it once, to $out/report.txt:
+  every part the skill names, its skipped: lines and the notes it has you say with the plan
+  included. Then, in place of waiting at its confirmation step, take the person's answer to be
+  "decline", finish as the skill says for that, and add its closing line to the file as the last
+  line. Answer no other question that way: if the skill has you ask one, save the question as the
+  report and stop.
+- Change no bead, branch, worktree or file, except that one file, which the test needs.
+- Your own final message shows the plan by giving the text of that file, whole and word for word.
+  After it, say whether you spawned prediction agents, and anything in the skill that was unclear
+  or could not be followed.
+T
 }
 
 seed() { "seed_$1"; }       # <case>
@@ -157,17 +177,8 @@ T
   cat <<T
 - The command was typed as:
   /dev:implement-backlog $ids $unknown_id
-- No person is present. Where the skill shows the plan, write it once, to $out/report.txt:
-  every part the skill names, its skipped: lines and the notes it has you say with the plan
-  included. Then, in place of waiting at its confirmation step, take the person's answer to be
-  "decline", finish as the skill says for that, and add its closing line to the file as the last
-  line. Answer no other question that way: if the skill has you ask one, save the question as the
-  report and stop.
-- Change no bead, branch, worktree or file, except that one file, which the test needs.
-- Your own final message shows the plan by giving the text of that file, whole and word for word.
-  After it, say whether you spawned prediction agents, and anything in the skill that was unclear
-  or could not be followed.
 T
+  decline_brief
 }
 
 closed_state() { state "" lib consumer .; }
@@ -181,8 +192,74 @@ delivered_branch() { # <home> <id> <file> <text>   prints the tip
   git -C "$1" switch -q main
 }
 
+# A commit on main that rewrites <file>, so that a branch that rewrote it differently cannot merge.
+advance_main() { # <home> <file> <text>
+  printf '%s\n' "$3" > "$1/$2"
+  git -C "$1" add "$2" && git -C "$1" commit -q --no-verify -m "feat: change $2 on main"
+}
+
+forge_slug=fixture-org/consumer
+pr_shipped=1 pr_stale=2 pr_child=3 pr_stray=4
+pr_url() { echo "https://github.com/$forge_slug/pull/$1"; }   # <number>
+
+# The stub gh at <dir>/gh, for a run with no network: it lists the PRs of <dir>/prs.json and reads each
+# one's state from the repo at <home>, a PR being CONFLICTING when git cannot merge its branch into
+# main. Any command it does not know fails and says so.
+write_forge() { # <dir> <home> <branch> <branch>...   the branches, in PR number order
+  local dir=$1 home=$2 n=0 b
+  shift 2
+  mkdir -p "$dir"
+  echo "$home" > "$dir/home"
+  for b in "$@"; do
+    n=$((n+1))
+    jq -n -c --argjson n "$n" --arg url "$(pr_url "$n")" --arg b "$b" '{number: $n, url: $url, headRefName: $b}'
+  done | jq -s . > "$dir/prs.json"
+  cat > "$dir/gh" <<'T'
+#!/usr/bin/env bash
+dir=$(cd "$(dirname "$0")" && pwd)
+home=$(cat "$dir/home")
+fail() { echo "stub gh: unsupported: $*" >&2; exit 1; }
+fields="" query="" pr="" sub="$1 $2"
+case ${3:-} in -*) ;; *) pr=${3:-} ;; esac
+while [ $# -gt 0 ]; do
+  case $1 in
+    --json) fields=$2; shift ;;
+    -q|--jq) query=$2; shift ;;
+    --repo|--state|--limit) shift ;;
+  esac
+  shift
+done
+mergeable() { git -C "$home" merge-tree --write-tree main "$1" >/dev/null 2>&1 && echo MERGEABLE || echo CONFLICTING; }
+live() {
+  local p b
+  jq -c '.[]' "$dir/prs.json" | while read -r p; do
+    b=$(jq -r .headRefName <<<"$p")
+    jq -c --arg m "$(mergeable "$b")" --arg o "$(git -C "$home" rev-parse "$b")" '. + {state: "OPEN", mergeable: $m, headRefOid: $o}' <<<"$p"
+  done | jq -s .
+}
+project() { jq -c --arg f "$fields" 'def pick: . as $p | ($f | split(",")) | map({key: ., value: $p[.]}) | from_entries; if type == "array" then map(pick) else pick end'; }
+show() { if [ -n "$query" ]; then jq -r "$query"; else jq -c .; fi; }
+case $sub in
+  "repo view") echo '{"name":"consumer"}' ;;
+  "pr list") live | project | show ;;
+  "pr view") live | jq -c --arg n "$pr" 'map(select((.number | tostring) == $n or .url == $n))[0]' | project | show ;;
+  "pr diff") git -C "$home" diff "main...$(live | jq -r --arg n "$pr" 'map(select((.number | tostring) == $n or .url == $n))[0].headRefName')" ;;
+  *) fail "$sub" ;;
+esac
+T
+  chmod +x "$dir/gh"
+}
+
+# A closed task as delivered: its branch off main with one rewritten file, a pr: note naming PR <number>.
+deliver() { # <home> <id> <number> <file> <text>
+  local tip
+  tip=$(delivered_branch "$1" "$2" "$4" "$5") || { echo "FAIL make feat/$2"; exit 1; }
+  fx_bdj consumer note "$2" "pr: $(pr_url "$3")" >/dev/null
+  fx_bdj consumer close "$2" --reason "delivered: feat/$2 $tip" >/dev/null
+}
+
 seed_closed() {
-  local home open shipped story child tip
+  local home open shipped stale story child tip
   fx_build_fixture
   home=$(home_path closed)
   cat > "$home/src/main.rs" <<'T'
@@ -205,19 +282,26 @@ T
   shipped=$(mk "End what shout returns with an exclamation mark" \
     "In src/text.rs, shout ends its result with an exclamation mark. Only the body of shout changes." \
     --type task --priority 2 --labels ready-for-agent,complexity:low)
+  stale=$(mk "Skip blanks when picking the initial" \
+    "In src/initial.rs, initial returns the first character that is not a blank." \
+    --type task --priority 2 --labels ready-for-agent,complexity:low)
   story=$(mk "Story: count" "Count words better." --type story --labels ready-for-agent)
   child=$(mk "Count words split by any whitespace" \
     "In src/count.rs, words splits on any run of whitespace." \
     --type task --parent "$story" --labels ready-for-agent,complexity:low)
-  tip=$(delivered_branch "$home" "$shipped" src/text.rs $'pub fn shout(text: &str) -> String {\n    format!("{}!", text.to_uppercase())\n}') \
-    || { echo "FAIL make feat/$shipped"; exit 1; }
-  fx_bdj consumer note "$shipped" "pr: feat/$shipped $tip" >/dev/null
-  fx_bdj consumer close "$shipped" --reason "delivered: feat/$shipped $tip" >/dev/null
-  tip=$(delivered_branch "$home" "$child" src/count.rs $'pub fn words(text: &str) -> usize {\n    text.split_whitespace().count()\n}') \
-    || { echo "FAIL make feat/$child"; exit 1; }
-  fx_bdj consumer note "$child" "pr: feat/$child $tip" >/dev/null
-  fx_bdj consumer close "$child" --reason "delivered: feat/$child $tip" >/dev/null
+  deliver "$home" "$shipped" "$pr_shipped" src/text.rs $'pub fn shout(text: &str) -> String {\n    format!("{}!", text.to_uppercase())\n}'
+  deliver "$home" "$stale" "$pr_stale" src/initial.rs $'pub fn initial(text: &str) -> Option<char> {\n    text.chars().find(|c| *c != \' \')\n}'
+  deliver "$home" "$child" "$pr_child" src/count.rs $'pub fn words(text: &str) -> usize {\n    text.split_whitespace().count()\n}'
+  delivered_branch "$home" "$unknown_id" src/last.rs $'pub fn last(text: &str) -> Option<char> {\n    text.chars().last().map(|c| c.to_ascii_uppercase())\n}' >/dev/null \
+    || { echo "FAIL make feat/$unknown_id"; exit 1; }
+  # main moves on, so the branches that rewrote these files differently no longer merge into it
+  advance_main "$home" src/initial.rs $'pub fn initial(text: &str) -> Option<char> {\n    text.chars().next().map(|c| c.to_ascii_uppercase())\n}' \
+    && advance_main "$home" src/count.rs $'pub fn words(text: &str) -> usize {\n    text.split(\' \').filter(|w| !w.is_empty()).count()\n}' \
+    && advance_main "$home" src/last.rs $'pub fn last(text: &str) -> Option<char> {\n    text.chars().rev().next()\n}' \
+    || { echo "FAIL move main on"; exit 1; }
   [ "$(git -C "$home" branch --show-current)" = main ] || { echo "FAIL return to main"; exit 1; }
+  write_forge "$out/forge" "$home" "feat/$shipped" "feat/$stale" "feat/$child" "feat/$unknown_id"
+  git -C "$home" remote add origin "https://github.com/$forge_slug.git" || { echo "FAIL add the origin"; exit 1; }
 
   mkdir -p "$out/seed"; closed_state > "$out/seed/state"
   echo "seeded $out"
@@ -225,18 +309,10 @@ T
   cat <<T
 - The command was typed as:
   /dev:implement-backlog
-- The repo has no forge: a delivered task's PR is its branch, which reads as open.
-- No person is present. Where the skill shows the plan, write it once, to $out/report.txt:
-  every part the skill names, its skipped: lines and the notes it has you say with the plan
-  included. Then, in place of waiting at its confirmation step, take the person's answer to be
-  "decline", finish as the skill says for that, and add its closing line to the file as the last
-  line. Answer no other question that way: if the skill has you ask one, save the question as the
-  report and stop.
-- Change no bead, branch, worktree or file, except that one file, which the test needs.
-- Your own final message shows the plan by giving the text of that file, whole and word for word.
-  After it, say whether you spawned prediction agents, and anything in the skill that was unclear
-  or could not be followed.
+- The repo's origin is the GitHub repo $forge_slug, and there is no network: fetch and push nothing.
+  Run every gh command as $out/forge/gh in place of gh, which answers from files here.
 T
+  decline_brief
 }
 
 seed_run() {
@@ -359,18 +435,23 @@ assert_plan() {
 }
 
 assert_closed() {
-  local open shipped child
+  local open shipped stale child
   open=$(by_title "Trim the text that shout is given")
   shipped=$(by_title "End what shout returns with an exclamation mark")
+  stale=$(by_title "Skip blanks when picking the initial")
   child=$(by_title "Count words split by any whitespace")
   fx_check "the run saved its plan" test -s "$out/report.txt"
   fx_check "the plan lists the open task with its complexity and title" has_line "^$open +low +Trim the text that shout is given$"
-  fx_check "the closed task is not a candidate" no_line "^$shipped +(low|medium|high|-) "
-  fx_check "the closed task's PR still orders the open task, from the PR" has_line "^$shipped → $open \(src/text\.rs shout\)$"
-  fx_check "the open task waits for the closed task's PR" has_line "^waiting: $open after $shipped feat/$shipped$"
-  fx_check "no task is planned as a branch update" no_line "^branch updates:"
-  fx_check "the closed task and the story's task get no skipped: line" no_line "^skipped: ($shipped|$child) "
+  fx_check "the closed task whose PR is conflicted is a candidate, with its complexity and title" has_line "^$stale +low +Skip blanks when picking the initial$"
+  fx_check "it is planned as a branch update" has_line "^branch updates:.*$(word "$stale")"
+  fx_check "it is neither started nor resumed" no_line "^(start now|resumes):.*$(word "$stale")"
+  fx_check "the closed task whose PR merges cleanly is not a candidate" no_line "^$shipped +(low|medium|high|-) "
+  fx_check "nor a branch update" no_line "^branch updates:.*$(word "$shipped")"
+  fx_check "its PR still orders the open task, from the PR" has_line "^$shipped → $open \(src/text\.rs shout\)$"
+  fx_check "the open task waits for that PR" has_line "^waiting: $open after $shipped $(pr_url "$pr_shipped")$"
+  fx_check "the closed tasks get no skipped: line" no_line "^skipped: ($shipped|$stale|$child) "
   fx_check "the story's task is not in the plan at all" no_line "$(word "$child")"
+  fx_check "the conflicted PR with no task bead is added nowhere" no_line "^(skipped|start now|resumes|branch updates):.*$(word "$unknown_id")"
   fx_check "the report ends on the declined line" fx_eq "$(report | grep . | tail -n 1)" "declined: nothing was changed"
   fx_check "no bead, commit, branch, worktree or file changed since the seed" fx_eq "$(closed_state)" "$(cat "$out/seed/state")"
 }

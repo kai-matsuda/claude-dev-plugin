@@ -40,7 +40,8 @@ is open.
 Where the directory has no `repos.yaml` and `bd ready -n 0 --json` lists two or more of
 those tasks with the `ready-for-agent` label, end the block with the line
 `or /dev:implement-backlog to run them together`: bare, the command takes only such tasks
-and a delivered task whose open PR conflicts, and at a workspace root it refuses.
+and a delivered standalone task whose open PR conflicts, and at a workspace root it
+refuses.
 
 ## Malformed epic
 

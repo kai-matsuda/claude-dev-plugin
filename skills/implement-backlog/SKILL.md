@@ -224,7 +224,8 @@ skipped: <id> <reason>
   `not delivered` there and `no PR` under `settle:`.
 - `unsure:` has the candidates whose confidence is `low`.
 - `skipped:` lines go in the order the ids were given or, with none given, in that of the
-  `bd ready` listing.
+  `bd ready` listing, then those of the conflicted closed tasks the open PR list added, in
+  that list's order.
 
 An overlap edge is a prediction, not a merge conflict. Say so once, beside the
 recommendation of one main orchestrator. With no Agent tool in the session, say there too
@@ -395,8 +396,8 @@ ended: <stall | human stop | what the person has to do>
   the id ahead of the content, and its `worktrees:` lines join those above. Its `owed:`
   lines are passed on as they are, with the state this session left. A run left `owed` or
   `fail` is not on `resume:` and is not carried out by a bare rerun, which skips a closed
-  task unless its open PR conflicts: the person types `/dev:implement-task <id>` for it
-  (the orchestration doc's Owed run).
+  task unless its open PR conflicts: the person types
+  `/dev:implement-task <id>` for it (the orchestration doc's Owed run).
 - A predecessor whose PR was closed unmerged is on a `settle:` line: no merge will release
   its successors, so the person reopens the PR or changes the beads.
 - `resume:` is the exact command that continues: the ids of every planned task not
