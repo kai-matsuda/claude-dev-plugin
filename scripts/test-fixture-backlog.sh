@@ -47,7 +47,7 @@ home_of() { echo consumer; }
 # Everything in <repo>... that a run with no business there must leave alone, less what every case
 # writes at the root and <own file>, the root files this case alone writes.
 state() { # "<own file> ..." <repo>...
-  local r f skip=(':!.beads' ':!report.txt' ':!seed' ':!forge')
+  local r f skip=(':!.beads' ':!report.txt' ':!seed')
   for f in $1; do skip+=(":!$f"); done
   shift
   for r in "$@"; do
@@ -181,7 +181,7 @@ T
   decline_brief
 }
 
-closed_state() { state "" lib consumer .; }
+closed_state() { state "forge" lib consumer .; }
 
 # A branch off main with one commit that rewrites <file>, left as a delivered task's open PR would be.
 delivered_branch() { # <home> <id> <file> <text>   prints the tip
@@ -204,46 +204,65 @@ pr_url() { echo "https://github.com/$forge_slug/pull/$1"; }   # <number>
 
 # The stub gh at <dir>/gh, for a run with no network: it lists the PRs of <dir>/prs.json and reads each
 # one's state from the repo at <home>, a PR being CONFLICTING when git cannot merge its branch into
-# main. Any command it does not know fails and says so.
-write_forge() { # <dir> <home> <branch> <branch>...   the branches, in PR number order
-  local dir=$1 home=$2 n=0 b
+# main (merge-tree exit 1; any other exit of it is an error). A subcommand or a flag it does not know
+# fails and says so, as does a PR that is none of the listed ones. A PR is given by number or URL.
+write_forge() { # <dir> <home> <number>:<branch>...
+  local dir=$1 home=$2 pair
   shift 2
   mkdir -p "$dir"
   echo "$home" > "$dir/home"
-  for b in "$@"; do
-    n=$((n+1))
-    jq -n -c --argjson n "$n" --arg url "$(pr_url "$n")" --arg b "$b" '{number: $n, url: $url, headRefName: $b}'
+  echo "$forge_slug" > "$dir/slug"
+  for pair in "$@"; do
+    jq -n -c --argjson n "${pair%%:*}" --arg url "$(pr_url "${pair%%:*}")" --arg b "${pair#*:}" '{number: $n, url: $url, headRefName: $b}'
   done | jq -s . > "$dir/prs.json"
   cat > "$dir/gh" <<'T'
 #!/usr/bin/env bash
 dir=$(cd "$(dirname "$0")" && pwd)
 home=$(cat "$dir/home")
+set -o pipefail
 fail() { echo "stub gh: unsupported: $*" >&2; exit 1; }
-fields="" query="" pr="" sub="$1 $2"
-case ${3:-} in -*) ;; *) pr=${3:-} ;; esac
+fields="" query="" pr="" names=no sub="$1 $2"
+[ $# -ge 2 ] || fail "$*"
+shift 2
 while [ $# -gt 0 ]; do
   case $1 in
     --json) fields=$2; shift ;;
     -q|--jq) query=$2; shift ;;
-    --repo|--state|--limit) shift ;;
+    -R|--repo|--state|-s|--limit|-L) shift ;;
+    --name-only) names=yes ;;
+    --patch|--color=*) ;;
+    -*) fail "flag $1" ;;
+    *) pr=$1 ;;
   esac
   shift
 done
-mergeable() { git -C "$home" merge-tree --write-tree main "$1" >/dev/null 2>&1 && echo MERGEABLE || echo CONFLICTING; }
+mergeable() { # <branch>
+  git -C "$home" merge-tree --write-tree main "$1" >/dev/null 2>&1
+  case $? in 0) echo MERGEABLE ;; 1) echo CONFLICTING ;; *) fail "merge-tree main $1" ;; esac
+}
 live() {
-  local p b
+  local p b m o
   jq -c '.[]' "$dir/prs.json" | while read -r p; do
     b=$(jq -r .headRefName <<<"$p")
-    jq -c --arg m "$(mergeable "$b")" --arg o "$(git -C "$home" rev-parse "$b")" '. + {state: "OPEN", mergeable: $m, headRefOid: $o}' <<<"$p"
+    m=$(mergeable "$b") || exit 1
+    o=$(git -C "$home" rev-parse "$b") || exit 1
+    jq -c --arg m "$m" --arg o "$o" '. + {state: "OPEN", mergeable: $m, headRefOid: $o}' <<<"$p"
   done | jq -s .
+}
+find_pr() { # <number or url>
+  live | jq -c --arg n "$1" 'map(select((.number | tostring) == $n or .url == $n))[0] // empty' | { read -r found && echo "$found"; } || fail "no PR $1"
 }
 project() { jq -c --arg f "$fields" 'def pick: . as $p | ($f | split(",")) | map({key: ., value: $p[.]}) | from_entries; if type == "array" then map(pick) else pick end'; }
 show() { if [ -n "$query" ]; then jq -r "$query"; else jq -c .; fi; }
 case $sub in
-  "repo view") echo '{"name":"consumer"}' ;;
+  "repo view")
+    jq -n -c --arg s "$(cat "$dir/slug")" '{name: ($s | split("/")[1]), nameWithOwner: $s, url: ("https://github.com/" + $s)}' \
+      | { if [ -n "$fields" ]; then project; else cat; fi; } | show ;;
   "pr list") live | project | show ;;
-  "pr view") live | jq -c --arg n "$pr" 'map(select((.number | tostring) == $n or .url == $n))[0]' | project | show ;;
-  "pr diff") git -C "$home" diff "main...$(live | jq -r --arg n "$pr" 'map(select((.number | tostring) == $n or .url == $n))[0].headRefName')" ;;
+  "pr view") find_pr "$pr" | project | show ;;
+  "pr diff")
+    head=$(find_pr "$pr" | jq -r .headRefName) || exit 1
+    if [ $names = yes ]; then git -C "$home" diff --name-only "main...$head"; else git -C "$home" diff "main...$head"; fi ;;
   *) fail "$sub" ;;
 esac
 T
@@ -259,7 +278,7 @@ deliver() { # <home> <id> <number> <file> <text>
 }
 
 seed_closed() {
-  local home open shipped stale story child tip
+  local home open shipped stale story child
   fx_build_fixture
   home=$(home_path closed)
   cat > "$home/src/main.rs" <<'T'
@@ -300,7 +319,7 @@ T
     && advance_main "$home" src/last.rs $'pub fn last(text: &str) -> Option<char> {\n    text.chars().rev().next()\n}' \
     || { echo "FAIL move main on"; exit 1; }
   [ "$(git -C "$home" branch --show-current)" = main ] || { echo "FAIL return to main"; exit 1; }
-  write_forge "$out/forge" "$home" "feat/$shipped" "feat/$stale" "feat/$child" "feat/$unknown_id"
+  write_forge "$out/forge" "$home" "$pr_shipped:feat/$shipped" "$pr_stale:feat/$stale" "$pr_child:feat/$child" "$pr_stray:feat/$unknown_id"
   git -C "$home" remote add origin "https://github.com/$forge_slug.git" || { echo "FAIL add the origin"; exit 1; }
 
   mkdir -p "$out/seed"; closed_state > "$out/seed/state"
@@ -451,7 +470,7 @@ assert_closed() {
   fx_check "the open task waits for that PR" has_line "^waiting: $open after $shipped $(pr_url "$pr_shipped")$"
   fx_check "the closed tasks get no skipped: line" no_line "^skipped: ($shipped|$stale|$child) "
   fx_check "the story's task is not in the plan at all" no_line "$(word "$child")"
-  fx_check "the conflicted PR with no task bead is added nowhere" no_line "^(skipped|start now|resumes|branch updates):.*$(word "$unknown_id")"
+  fx_check "the conflicted PR with no task bead is added nowhere" no_line "^(skipped|start now|resumes|branch updates|waiting):.*$(word "$unknown_id")|^$unknown_id "
   fx_check "the report ends on the declined line" fx_eq "$(report | grep . | tail -n 1)" "declined: nothing was changed"
   fx_check "no bead, commit, branch, worktree or file changed since the seed" fx_eq "$(closed_state)" "$(cat "$out/seed/state")"
 }

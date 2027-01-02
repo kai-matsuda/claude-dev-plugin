@@ -109,8 +109,9 @@ bead of `issue_type` `task` that is `closed` and whose `.parent`, if any, is not
 `issue_type` `story`, and whose PR state is `conflicted`, is a candidate, planned as a
 branch update without its id being typed. A closed task whose PR is `open` is no candidate
 and still orders the candidates it overlaps; a story's task, a bead that is not `closed`
-and a PR with no such task bead are never added, and none of them gets a line. With ids,
-the candidates are those ids alone, as above.
+and a PR with no such task bead are never added, and none of them gets a `skipped:` line,
+though their open PRs still show in the plan's chains, edges, `waiting:` and `merge next:`
+lines. With ids, the candidates are those ids alone, as above.
 
 ## 2. Predict the write sets
 
