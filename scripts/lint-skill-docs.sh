@@ -120,8 +120,8 @@
 #      feat/<story-id> keyed or not, a delivered story with an open agent task passes one
 #      merge guard (MERGED, CLOSED unmerged, OPEN, ask), a story-closure wait says to merge
 #      and run /close-story, and the sibling line is <repo> <story-id> <url> (chezmoi-9v4.1.5,
-#      ADR 0011), and its clean-up step removes worktrees with the sandbox disabled up front,
-#      sweeps every worktree-agent-* and .worktrees/ worktree whose branch is merged into the
+#      ADR 0011), and its clean-up step removes worktrees with the sandbox disabled up front
+#      unless the harness doc's Worktrees says it need not be, sweeps every worktree-agent-* and .worktrees/ worktree whose branch is merged into the
 #      integration branch, earlier runs' included, and reports a locked or unmerged one in the
 #      report's worktrees: line instead of forcing it (chezmoi-73d), only inside the owner
 #      checkout's resolved top level and not inside a linked worktree nested there (dev-114,
@@ -721,6 +721,9 @@ pin_never_through_c='never through `-C`'
 pin_bd_close='bd -C <owner> close'
 pin_rev_parse_head='`git -C <worktree path> rev-parse HEAD`'
 pin_not_a_task_worktree='not a task worktree'
+# the reason worktree removal leaves the sandbox lives in the harness doc alone (dev-kfad)
+pin_worktree_reason_copy_desc='a second copy of the reason worktree removal leaves the sandbox'
+pin_worktree_reason_phrase='denies deletes under'
 pin_its_check_target='its Check target'
 pin_with_fresh_budget='with a fresh budget'
 pin_one_topological_pass='one topological pass'
@@ -1390,7 +1393,7 @@ hasc "an owed run's failed fetch after a good ls-remote leaves it owed" 'a `git 
 hasc "an owed run's note may read fail, final" '`assert <script>:<case>: <pass, fail or fail, final>`'
 hasc "a gone branch runs at the last delivered: tip, never a stale local or remote-tracking ref" 'never at a local or remote-tracking `<branch>` left'
 hasc "an owed run's worktree removal cites the harness doc for the sandbox" 'disabled unless the harness doc'"'"'s Worktrees says it need not be'
-lacksf "a second copy of the reason worktree removal leaves the sandbox" 'denies deletes under'
+lacksf "$pin_worktree_reason_copy_desc" "$pin_worktree_reason_phrase"
 hasc "a fix settles a failed owed run only while the PR is open (with no forge, while its branch exists)" 'PR'"'"'s branch while the PR is open (with no forge, while the branch exists). A `fail` is'
 hasc "a fail is final unless the PR is open, a PR closed unmerged included" '**final** otherwise, the Merge guard'"'"'s forge query telling the PR state'
 hasc "a typed implement-task settles a fail by a fix while the PR is open (with no forge, while its branch exists)" '`fail` with a later `pass` while the PR is open (with no forge, while the branch'
@@ -1864,7 +1867,10 @@ hasc "branches from a remote ref rule" "$head_branch_from_remote_ref"
 para_has "$head_branch_from_remote_ref" "the --no-track switch" '`git switch --no-track -c <branch> origin/<x>`'
 para_has "$head_branch_from_remote_ref" "the sandbox denies the tracking write" 'denies the write to `.git/config`'
 # the reason worktree remove and prune run with the sandbox disabled is stated here once, with its
-# condition: no copy elsewhere, and a citing line points at this rule (dev-kfad)
+# condition; a citing line points at this rule, and the lacksf pins on the phrase
+# pin_worktree_reason_phrase keep it out of the orchestration doc, /dev:implement-story,
+# /dev:implement-task and /dev:implement-backlog (the files they read; no other file is
+# read for it) (dev-kfad)
 hasc "worktree remove and prune run with the sandbox disabled" '`git worktree remove` and `git worktree prune` run with the sandbox disabled'
 hasc "the worktrees directory is found through git" '`git rev-parse --path-format=absolute --git-common-dir`'
 hasc "the reason names the denied deletes" 'the sandbox denies deletes under the git common directory'"'"'s `worktrees/` unless that'
@@ -2210,13 +2216,13 @@ hasc "sibling line format carries the story id" '`<repo> <story-id> <url>`'
 lacks "the sibling line as <repo> <url>" '`<repo> <url>`'
 lacks "glossary's avoided term human task" "$pin_avoided_term_human_task"
 # step 9 removes worktrees with the sandbox disabled up front unless the harness doc's Worktrees
-# says it need not be (that rule holds the reason and its condition, dev-kfad), never as a retry after the denial; it sweeps every
-# worktree-agent-* and .worktrees/ worktree whose branch is merged into the integration branch,
-# earlier runs' included, and reports a locked or unmerged one in the worktrees: line instead of
-# forcing it (chezmoi-73d)
+# says it need not be (that rule holds the reason and its condition, dev-kfad), never as a
+# retry after the denial; it sweeps every worktree-agent-* and .worktrees/ worktree whose
+# branch is merged into the integration branch, earlier runs' included, and reports a locked
+# or unmerged one in the worktrees: line instead of forcing it (chezmoi-73d)
 hasc "worktree removal runs sandbox-disabled up front" 'worktree prune` run with the sandbox disabled'
 hasc "worktree removal cites the harness doc for when the sandbox need not be disabled" 'unless the harness doc'"'"'s Worktrees says it need not be'
-lacksf "a second copy of the reason worktree removal leaves the sandbox" 'denies deletes under'
+lacksf "$pin_worktree_reason_copy_desc" "$pin_worktree_reason_phrase"
 lacks "worktree removal retried sandbox-disabled only after the denial" 'retry that one command with the sandbox disabled'
 hasc "the sweep covers harness and hand-rolled worktrees" 'whose branch is `worktree-agent-*` or whose path is under `<owner>/.worktrees/`'
 hasc "the sweep is keyed on the branch being merged into the integration branch" 'merged into `<branch>`'
@@ -2658,7 +2664,7 @@ hasc "the branch update's last step goes through the owed runs" 'Go to step 5'"'
 hasc "implement-task report has an owed: line" 'owed:    <task-id> <script>:<case> <branch> <tip SHA> <owed | pass | fail>'
 opening_has "the frontmatter names a standalone task" 'Implement one standalone task bead'
 hasc "implement-task cites the harness doc for when the sandbox need not be disabled" 'unless the harness doc'"'"'s Worktrees says it need not be'
-lacksf "a second copy of the reason worktree removal leaves the sandbox" 'denies deletes under'
+lacksf "$pin_worktree_reason_copy_desc" "$pin_worktree_reason_phrase"
 hasc "report template's failed: line names a merge conflict" 'or merge conflict <PR URL>'
 # the three refusals, each one line that creates nothing
 hasc "the non-task refusal" '`<id> is of type <type>, not a task; /dev:implement-task takes a standalone task bead id.`'
@@ -3432,7 +3438,7 @@ fi
 # ---- 20. `/implement-backlog`: refusals, skipped: lines, plan, confirmation (dev-o703.1.5) and run ----
 if doc 20 "/implement-backlog" "$skills/implement-backlog/SKILL.md"; then
 hasc "implement-backlog cites the harness doc for when the sandbox need not be disabled" 'unless the harness doc'"'"'s Worktrees says it need not be'
-lacksf "a second copy of the reason worktree removal leaves the sandbox" 'denies deletes under'
+lacksf "$pin_worktree_reason_copy_desc" "$pin_worktree_reason_phrase"
 # the backlog session carries out owed runs itself and notes the assert (dev-hscs); a run it
 # leaves unsettled goes to the typed /dev:implement-task, not to a rerun
 hasc "the backlog session carries out the owed runs before its report" 'Before the report, carry out the owed runs. This session is the top-level session, so it'

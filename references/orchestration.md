@@ -386,9 +386,9 @@ with no assert record, so no blocking finding (dev-hscs).
   <tip SHA>`, which meets no branch another worktree holds, as a kept `backlog-<id>` does.
   One already there, a cut-off run's, is removed first; the task's owed cases share it, and
   it is removed after the last, each removal and `git worktree prune` run with the sandbox
-  disabled unless the harness doc's Worktrees says it need not be. There the session runs the script's `seed
-  <case>`, follows the printed brief itself and runs `assert <case>` in one foreground call
-  with `timeout: 600000`. It keeps the output as
+  disabled unless the harness doc's Worktrees says it need not be. There the session runs
+  the script's `seed <case>`, follows the printed brief itself and runs `assert <case>` in
+  one foreground call with `timeout: 600000`. It keeps the output as
   `<owner>/.tmp/checks/<tree>/assert-<script>-<case>`, notes
   `assert <script>:<case>: <pass, fail or fail, final>` on the task and sets the line's
   state. That worktree, which holds no commit, the record and the note are the exception
