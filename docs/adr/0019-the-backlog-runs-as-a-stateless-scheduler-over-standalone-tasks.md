@@ -66,3 +66,9 @@ computes a task graph, shows it as a plan, and once the person confirms it start
   one before it.
 - Two backlog orchestrators on one repo can plan the same task. The skill recommends one
   main orchestrator per repo per machine and takes no lock.
+- The backlog orchestrator's session carries out the **owed runs** of its tasks (the
+  orchestration doc's Owed run), so it makes the detached worktree `owed-<task-id>`, keeps
+  an assert record under `.tmp/checks/` and writes an `assert` note on a task bead, an
+  exception to its otherwise read-only role that settles the run and leaves no commit. A run
+  left unsettled is carried out by the typed `/dev:implement-task <task-id>`, since a bare
+  rerun skips a closed task.

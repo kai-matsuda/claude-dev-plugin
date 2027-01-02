@@ -809,6 +809,11 @@ row_phrase implement-spec-pins "add-mode stall hint without an external ref" && 
 
 # ---- 1. /implement-spec epic orchestrator ----
 if doc 1 "/implement-spec epic orchestrator" "${1:-$skills/implement-spec/SKILL.md}"; then
+# owed runs reach the top-level session, which carries them out before it picks the end state (dev-hscs)
+hasc "the epic session carries out every owed run before the end state" '**Owed runs.** This session is the top-level session, so it carries out every'
+hasc "an owed run left or failed keeps the end state from Done" '**Done.** No owed run is left in state `owed` or `fail`'
+hasc "the epic report has an owed: line" 'owed:    <task-id> <script>:<case> <branch> <tip SHA> <owed | pass | fail>'
+hasc "the epic session cites the Owed run for where and how it runs" 'unsettled owed run of the stories before it picks the end state, where and how the'
 hasc "the report's failed: forms name a merge conflict" 'for a conflicted PR; or step 6'"'"'s epic review line'
 lacks "worktree steps" 'worktree'
 # its home database gate is the tracker doc's rule, which section 6 checks (dev-e87)
@@ -1365,6 +1370,44 @@ done < <({ sweep_files ! -path "$docs/adr/*" ! -path "$docs/specs/*"
 if doc 6 "orchestration rules" "$refs/orchestration.md"; then
 lacks "a foreground spawn" "$pin_retired_foreground_spawn"
 hasc "preflight section" '## Working-directory preflight'
+# a fixture case whose brief needs agent levels below its runner is owed, not run at the task gate
+# (dev-hscs, INFRA-52); the one full statement is the Owed run paragraph, which the skills cite
+line_has '^At the task tier, a fixture case' "an owed case is the exception to the task gate's live run" 'is the exception: it is owed, not run (Owed run, below)'
+hasc "an owed run is triggered by the need for agent levels below its runner alone" 'The trigger is that need alone, wider than'
+hasc "an owed run cites the harness doc's Agent depth" 'Agent depth), so an agent it spawns may lack the levels'
+hasc "a case that spawns no agent is run at the gate" 'spawns no agent passes with no Agent tool, needs no levels, and is run at the gate'
+hasc "an owed run is no blocking finding" 'with no assert record, so no blocking finding (dev-hscs)'
+hasc "an owed run is a task note" '`owed <script>:<case>:'
+hasc "the task orchestrator's report line ends with the owed cases" 'ends its report line with'
+hasc "an owed run is unsettled until an assert pass or final fail note" 'An owed run is **unsettled** while its task has no later `assert <script>:<case>: pass`'
+hasc "an owed run's final fail note settles it" 'or `assert <script>:<case>: fail, final` note; the gate'"'"'s own `assert <case>:` note names'
+# a branch the remote no longer has (a merge deleted it) is told from a real fetch error by ls-remote:
+# the first runs at the last delivered: tip, the second leaves the run owed for the next one (dev-hscs)
+hasc "an owed run's tip is told gone from a fetch error by ls-remote" 'With an `origin`, `git -C <owner> ls-remote'
+hasc "an owed run's absent remote branch reads as gone" 'it exits 0 with no output when the remote has no'
+hasc "an owed run's real fetch error leaves it owed for the next run" 'leaves the state `owed` for the next run'
+hasc "an owed run's failed fetch after a good ls-remote leaves it owed" 'a `git fetch` that then fails'
+hasc "an owed run's note may read fail, final" '`assert <script>:<case>: <pass, fail or fail, final>`'
+hasc "a gone branch runs at the last delivered: tip, never a stale local or remote-tracking ref" 'never at a local or remote-tracking `<branch>` left'
+hasc "an owed run's worktree removal runs with the sandbox disabled" 'disabled (the harness doc'"'"'s Worktrees)'
+hasc "a fix settles a failed owed run only while the PR is open (with no forge, while its branch exists)" 'PR'"'"'s branch while the PR is open (with no forge, while the branch exists). A `fail` is'
+hasc "a fail is final unless the PR is open, a PR closed unmerged included" '**final** otherwise, the Merge guard'"'"'s forge query telling the PR state'
+hasc "a typed implement-task settles a fail by a fix while the PR is open (with no forge, while its branch exists)" '`fail` with a later `pass` while the PR is open (with no forge, while the branch'
+hasc "a tier reads the unsettled owed runs on a rerun that finds the unit delivered" 'only from the reports, after its delivery and also when it finds the unit already'
+hasc "an epic-level stage's beads-only rule excepts an owed run's worktree" 'owed run the epic orchestrator'"'"'s session carries out (Owed run): its seed'
+hasc "each tier repeats an owed run on an owed: line" 'It repeats each on an `owed:` line of its report block'
+hasc "the top-level session carries out each owed run" 'The top-level session carries out each one, after the delivery and before it reports the'
+hasc "a spawned run leaves the state owed" 'cannot, nor can a top-level session with no Agent tool: the state stays `owed`'
+hasc "an owed run runs at the delivered branch's tip as it stands" 'The run is at the tip of the delivered branch as it stands when the run starts'
+hasc "an owed run is always in the detached owed-<task-id> worktree, never the owner checkout" 'The run is always in a worktree detached at that tip, in every session and never in the'
+hasc "a leftover owed worktree is removed first and shared by the task's cases" 'One already there, a cut-off run'"'"'s, is removed first; the task'"'"'s owed cases share it'
+hasc "a standalone task's unsettled owed run is carried out by a typed implement-task" 'A standalone task'"'"'s run left `owed` or `fail` is carried out by the typed'
+hasc "a bare backlog rerun does not carry out an owed run" '`/dev:implement-backlog` rerun does not: it skips a closed task'
+hasc "an owed run keeps its assert output" '`<owner>/.tmp/checks/<tree>/assert-<script>-<case>`, notes'
+hasc "an owed run is the exception to ADR 0010 and ADR 0019" "to the epic-level stages' beads-only rule (ADR 0010) and to the backlog session's"
+hasc "a failed owed run is a failed: line" 'A `fail` is also a `failed:` line, `failed: <task-id> owed <script>:<case>: assert'
+hasc "the PR body's Owed runs line is not edited after the run" 'is written before the run and not edited after it: the note and'
+line_has '^3\. \*\*PR body\.\*\*' "the PR body lists each unsettled owed run, so a delivery does not hide it" 'an **Owed runs** line for each unsettled owed run of the delivered tasks'
 has "preflight remedy" "$pin_add_dir_remedy"
 # the typed implement command is the authority to push and open the PR, so the push is a step
 # of the run, with a failed: line when it is refused (ADR 0009, chezmoi-g61)
@@ -1726,6 +1769,11 @@ para_has "$head_standalone_task" "the paragraph: a spawned run never removes its
 lackse "a fourth row in the table" '^[|] [*][*](Standalone|Standalone task|Implement-task)[*][*] [|]'
 fi
 if doc 6 "harness rules" "$refs/harness.md"; then
+# the depth limit is stated once, here, with the harness and date it was seen on and the probe (dev-hscs, INFRA-52)
+hasc "the harness doc states the agent depth limit" '**Agent depth.**'
+hasc "the agent depth limit names the harness and the date it was seen on" 'Claude Code in this harness, 2027-01-01'
+hasc "the agent depth limit cites the run that showed it" 'ended `failed: no Agent tool`'
+hasc "the agent depth limit gives the one-child probe" 'the one-child probe'
 # the mechanics live in the harness doc (dev-9k5.1.2): the rules above moved out of the
 # orchestration doc with it, and the doc points back at the preflight that stays there
 # a runner waits on its subagent's report, never on a Bash poll loop; pgrep is dead in the sandbox (chezmoi-flq)
@@ -2002,6 +2050,14 @@ fi
 
 # ---- 8. /implement-story: the deliver step pushes and opens the PR on the typed command's authority ----
 if doc 8 "/implement-story" "$skills/implement-story/SKILL.md"; then
+# the story tier passes an owed run up on its report and carries it out when typed (dev-hscs)
+hasc "the story tier reads the owed cases off the reviewed: line" 'A trailing ` owed: <script>:<case>` names cases owed to the top-level session'
+hasc "the story carries out or reports the owed runs after its delivery" '**Owed runs.** After the delivery, and on step 1'"'"'s finished-story path and its'
+lackse "the finished-story test takes no MERGED exception (Finished story in the glossary is its one definition)" 'unless the Merge guard reads'
+hasc "the merged-and-branch-gone path holds only with no open ready-for-agent task" 'A story with no open `ready-for-agent` task whose `pr:` note reads MERGED and whose branch does not resolve locally is not finished either, but it is not delivered again: touch nothing, read and carry out its unsettled owed runs'
+hasc "the MERGED read outside the Merge guard's scope is asked for its answer alone" 'the Merge guard'"'"'s forge query, asked here for its answer alone, since the guard itself covers only a story with an open `ready-for-agent` task'
+hasc "a finished story carries out its unsettled owed runs" 'touch nothing, read and carry out its unsettled owed runs (step 8'"'"'s **Owed runs**)'
+hasc "the story report has an owed: line" 'owed:    <task-id> <script>:<case> <branch> <tip SHA> <owed | pass | fail>'
 # an epic bead with a non-story child is malformed, and the refusal points nowhere (INFRA-37)
 hasc "malformed epic refusal" "$pin_cite_malformed_epic_refusal"
 lacks "implement-story restating the malformed-epic refusal" "$pin_malformed_epic_refusal_line"
@@ -2363,6 +2419,8 @@ fi
 # checkout and no close, the story orchestrator landing the branch and closing the task. The
 # brief's pins below moved here with it, anchored on the skill's own step lines
 if doc 16 "/task-orchestrator" "$skills/task-orchestrator/SKILL.md"; then
+# the reviewed: line ends with the owed cases (dev-hscs)
+hasc "the reviewed: line carries the owed cases" 'with ` owed: <script>:<case>` appended, several joined by commas'
 hasc "the spawned-only refusal names the two skills that spawn it" "\`/dev:task-orchestrator is spawned only, $pin_spawned_by; run one of those instead.\`"
 hasc "typed bare it refuses with exactly one line" 'Typed bare, or called without that brief, refuse with exactly one line'
 opening_has "the frontmatter says spawned only" "Spawned only, $pin_spawned_by"
@@ -2507,6 +2565,11 @@ line_has "$G3" "the assert record sits at the owner's check-record path for the 
 line_has "$G3" "the gate notes each assert's result on the task bead" 'note <task-id> "assert <case>: <pass or fail>"'
 line_has "$G3" "the spec reviewer brief names each fixture case and its assert record" "the spec reviewer's brief names each such case and the assert record's path"
 line_has "$G3" "a fixture case with no assert record is a blocking finding" 'a new or changed fixture case with no assert record (a missing test, whatever the check'"'"'s green)'
+# a case whose printed brief needs agent levels below its runner is owed, not run: the gate follows the
+# orchestration doc's Owed run, and it is no blocking finding (dev-hscs, INFRA-52)
+line_has "$G3" "a fixture case that needs agent levels below its runner is owed, not run" 'case whose printed brief needs agent levels below its runner is owed, not run'
+line_has "$G3" "the gate follows the orchestration doc's Owed run" "the orchestration doc's Owed run (its note, no fix-up or retry, the report suffix)"
+line_has "$G3" "an owed case is no blocking finding" 'with no assert record (a missing test, whatever the check'"'"'s green) that is not owed (Owed run)'
 line_has "$G3" "the task gate's checks run before step 3's reviewer" "handled as a \`medium\` task's is (the \`review <round>:\` note, a blocking verdict to a fresh implementer on the fix-up, a clean round's minors); for \`medium\` and \`high\`, $pin_spawn_two_reviewers"
 unchanged_file || ! grep -E "$G3" "$f" | sed 's/Green: .*//' | grep -qF -- "$pin_spawn_two_reviewers" || bad "present: task orchestrator step 3 spawns a reviewer ahead of the checks' green"
 # one reviewer per axis, combined into one verdict line (dev-bzd)
@@ -2577,6 +2640,13 @@ fi
 # re-enters at the gate on a failed run's commits with a fresh budget; the report ends on resume:.
 # Spawned by a caller, the owner is the worktree its brief names (dev-o703.1.3).
 if doc 17 "/implement-task" "$skills/implement-task/SKILL.md"; then
+# the standalone task passes an owed run up on its report and carries it out when typed (dev-hscs)
+hasc "implement-task reads the owed cases off the reviewed: line" 'a trailing ` owed: <script>:<case>` names cases owed to the top-level session'
+hasc "implement-task carries out or reports the owed runs after its delivery" '**Owed runs.** A delivered task, and a finished one a rerun finds, may owe runs'
+hasc "a finished task runs the owed runs and the stray scan only" 'run only step 5'"'"'s **Owed runs** and step 6'"'"'s stray scan'
+hasc "a branch update that delivers runs the owed runs" 'A branch update that delivers runs step 5'"'"'s **Owed runs** after its'
+hasc "the branch update's last step goes through the owed runs" 'Go to step 5'"'"'s **Owed runs** of'
+hasc "implement-task report has an owed: line" 'owed:    <task-id> <script>:<case> <branch> <tip SHA> <owed | pass | fail>'
 opening_has "the frontmatter names a standalone task" 'Implement one standalone task bead'
 hasc "report template's failed: line names a merge conflict" 'or merge conflict <PR URL>'
 # the three refusals, each one line that creates nothing
@@ -2655,7 +2725,6 @@ hasc "the merge guard cites the orchestration doc's Repo plumbing and Cut-off pr
 hasc "the merge guard's open PR delivers again" 'and deliver again (steps 2 to 5 once more, on it)'
 hasc "the branch form's refusals name the pr: value" 'the `pr:` value stands in for `<url>` in the refusals'
 # a finished task touches nothing: no worktree removed (review 2)
-hasc "a finished task runs only the stray scan" "run only step 6's stray scan"
 hasc "a failed run re-enters at the gate" 'its next spawn is a gate entry'
 hasc "the probe for a failed run's commits is the orchestration doc's Cut-off probe" "$probe_cite"
 lacksf_row "a second copy of the cut-off probe's trailer query" repo-plumbing-pins "the cut-off probe matches the Bead trailer on the commits its branch adds"
@@ -3351,6 +3420,14 @@ fi
 
 # ---- 20. `/implement-backlog`: refusals, skipped: lines, plan, confirmation (dev-o703.1.5) and run ----
 if doc 20 "/implement-backlog" "$skills/implement-backlog/SKILL.md"; then
+# the backlog session carries out owed runs itself and notes the assert (dev-hscs); a run it
+# leaves unsettled goes to the typed /dev:implement-task, not to a rerun
+hasc "the backlog session carries out the owed runs before its report" 'Before the report, carry out the owed runs. This session is the top-level session, so it'
+hasc "the backlog session carries out the unsettled owed runs of earlier invocations' tasks too" 'task an earlier invocation delivered, a task this one spawned nothing for included'
+hasc "the backlog no-bead-write rule excepts the owed run" 'runs of step 7, whose worktree and `assert` note are the exception (the orchestration'
+hasc "the backlog report has an owed: line" 'owed: <id> <script>:<case> <branch> <tip SHA> <owed | pass | fail>'
+hasc "a failed or unsettled owed run stalls the backlog invocation" 'or an owed run it carried out failed or stayed `owed`,'
+hasc "the backlog names the typed implement-task for an unsettled owed run" 'task: the person types `/dev:implement-task <id>` for it (the orchestration doc'"'"'s Owed'
 hasc "only a person starts the backlog" "$pin_frontmatter_disable_model_invocation"
 hasc "the backlog takes the session mode from the one test" "$pin_cite_one_test"
 hasc "the backlog refuses a workspace session" '`refused: <home> is a workspace; type /dev:implement-backlog in the repo you want`'

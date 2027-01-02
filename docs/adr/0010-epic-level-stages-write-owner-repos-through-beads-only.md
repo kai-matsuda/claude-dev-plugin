@@ -68,3 +68,12 @@ different `$TMPDIR`s).
 - ADR 0007 is amended: its `story-cut.md` and the `.spec-notes` slug it chose now apply
   to `/dev:implement-story`'s notes only. ADR 0003's "the cut stages write only beads,
   `.spec-notes` and one `.gitignore` line" narrows to beads alone.
+
+## Amendment: an owed run
+
+The epic orchestrator's session carries out an **owed run** (the orchestration doc's
+Owed run) for a story it finds delivered, and that run seeds a fixture case, which writes
+files. It does so in the detached worktree `owed-<task-id>`, which holds no commit and is
+removed afterwards, keeps the case's assert record under the owner's `.tmp/checks/`, and
+notes the result on the task bead, a beads write. The principle stands for everything
+else: no other file, `.gitignore` line or commit of the stage lands in an owner repo.

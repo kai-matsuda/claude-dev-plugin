@@ -41,7 +41,8 @@ The session running this skill, or the subagent running it when spawned, is a **
      Branch update): run the branch update from there.
    - A closed task in any other state is finished (merged, closed unmerged, not conflicted,
      still `UNKNOWN` after the last read, or a branch-form `pr:` note): touch nothing (no
-     worktree removed), run only step 6's stray scan and report from its notes.
+     worktree removed), run only step 5's **Owed runs** and step 6's stray scan, and report
+     from its notes.
 
    **Delivery ended at the forge gate.** This is an open task, not reopened (step 3),
    whose last `checks red:` note names `<branch>`'s tip, with or without `merge conflict`
@@ -78,7 +79,7 @@ The session running this skill, or the subagent running it when spawned, is a **
    > Call the Skill tool with `dev:task-orchestrator` and follow it as the task orchestrator for task `<task-id>`. Owner `<owner>`; integration branch `<branch>`; check command `make check`; plugin root `<plugin root>`, spelled out as the absolute path. A retry adds `retry: <first failure's reason>`. A gate entry adds `gate entry: <task branch> <worktree path> <tip SHA>`. A spawned run adds `worktree route: hand-rolled` to it. Report the skill's one line and nothing after it.
 
 4. **Act on the report.**
-   - `<task-id> reviewed: <task branch> <worktree path> <tip SHA>`: land it through the orchestration doc's **Land script**, `<plugin root>/scripts/land.sh <owner> <branch> <task branch> <tip SHA> --ff-only`, in one foreground Bash call, `<plugin root>` spelled as the path this session resolved. It makes the owner-checkout guards, the stray-commit check and the one fast-forward, and prints one line: nothing else moves `<branch>`, so the merge fast-forwards to the reviewed tip. `landed <sha>` lands the task: note the landed tip, `bd -C <owner> note <task-id> "review: <tip SHA>"`, and go to step 5. A `refused: <reason>` ends the run with `failed: <task-id> <reason>`, the refusal's reason wrapped in the `failed:` line shape (a `moved past <tip>` names the reviewed `<tip SHA>`; a `diverged` is ended as `failed: <task-id> <branch> diverged from <task branch>`, `<branch>` having moved). A `conflict` cannot come from a fast-forward, so it is a script fault: end the run with `failed: <task-id> conflict landing <task branch>`.
+   - `<task-id> reviewed: <task branch> <worktree path> <tip SHA>`: land it through the orchestration doc's **Land script**, `<plugin root>/scripts/land.sh <owner> <branch> <task branch> <tip SHA> --ff-only`, in one foreground Bash call, `<plugin root>` spelled as the path this session resolved. It makes the owner-checkout guards, the stray-commit check and the one fast-forward, and prints one line: nothing else moves `<branch>`, so the merge fast-forwards to the reviewed tip. `landed <sha>` lands the task: note the landed tip, `bd -C <owner> note <task-id> "review: <tip SHA>"`, and go to step 5 (a trailing ` owed: <script>:<case>` names cases owed to the top-level session, which step 5 carries on). A `refused: <reason>` ends the run with `failed: <task-id> <reason>`, the refusal's reason wrapped in the `failed:` line shape (a `moved past <tip>` names the reviewed `<tip SHA>`; a `diverged` is ended as `failed: <task-id> <branch> diverged from <task branch>`, `<branch>` having moved). A `conflict` cannot come from a fast-forward, so it is a script fault: end the run with `failed: <task-id> conflict landing <task branch>`.
    - `<task-id> needs split: <cut>`: create each proposed bead as a standalone task, `bd -C <owner> create --type task --labels complexity:<complexity>,ready-for-agent --deps blocked-by:<new-id>,... "<title>" --body-file -` with the cut's edges and complexity (else the original's), move every bead the original blocked onto the new ones (`bd -C <owner> dep add <dependent> <new-id>`), close the original with `bd -C <owner> close <task-id> --reason "split into <ids>"`, and go to step 6 with a `split:` line per new bead.
    - `<task-id> failed: <reason>`: `bd -C <owner> unclaim <task-id>` (a refusal as in step 3). A first failure gets one fresh task orchestrator, step 3's probe deciding its entry and `retry: <reason>` in its brief. A second ends the run: `bd -C <owner> note <task-id> "failed twice: <reason>; resume: /dev:implement-task <task-id>"` and a `failed:` line in step 6. An API error in place of a report line is a cut-off, not a failure: spawn its replacement as step 3 says, the failure count unchanged.
 
@@ -87,6 +88,12 @@ The session running this skill, or the subagent running it when spawned, is a **
    With a forge, the PR is opened **ready**, not draft, after the push and before the PR body: no epic review sits above a standalone task, so the human's review starts at once. Reuse the open PR an earlier run opened for `<branch>` (`gh pr list --repo <forge-slug> --head <branch> --json url -q '.[0].url'`, or `tea pr list --repo <owner> --state open --fields head,url --output json` filtered on `head`); otherwise `gh pr create --repo <forge-slug> --head <branch> --base <default branch> --title "<task title>" --body-file -`, or `tea pr create --repo <owner> --head <branch> --base <default branch> --title "<task title>" --description "<body>"`. The body names the task and the Jira key when there is one; the Delivery section's PR body step then writes it whole. With no forge there is no PR: the Delivery section's no-forge path applies, the pushed branch is the deliverable (the local branch with no `origin`), and the report carries `checks: skipped: no forge`.
 
    **Close at delivery.** After the `pr:` note, `bd -C <owner> close <task-id> --reason "delivered: <pr: value>"`: no close skill runs after a standalone task's merge, and nothing waits on a person to close the bead.
+
+   **Owed runs.** A delivered task, and a finished one a rerun finds, may owe runs: its
+   unsettled owed runs (the orchestration doc's Owed run). A typed run is the top-level
+   session, so it carries out each one as that rule says, after the delivery and before
+   step 6's report. A spawned run cannot, so each goes on the report's `owed:` line with
+   state `owed`, for its caller to carry out.
 
 6. **Clean up and report.** Remove the landed task's worktree when it is merged into `<branch>` (`git -C <owner> merge-base --is-ancestor <task branch> <branch>` exits 0): `git -C <owner> worktree remove <worktree path>`, then `git -C <owner> worktree prune`, both with the sandbox disabled (the sandbox denies deletes under the git common directory's `worktrees/`). Leave every other worktree in place, an unmerged failed attempt's above all (the next run's gate entry), and name it on the `worktrees:` line. `<owner>` itself is never removed here: a spawned run's caller removes its owner worktree, when it is clean, after a delivery, a split or a `merge state unknown` line, and keeps it after any other failure or a cut-off. The check records under `<owner>/.tmp/checks/` stay, after a delivery and after a `failed:` line alike. Name every path on a `??` line of `git -C <owner> status --porcelain --untracked-files=all` on a `stray:` line, and delete none.
    Each line of `git -C <owner> stash list`
@@ -108,19 +115,21 @@ The session running this skill, or the subagent running it when spawned, is a **
             or branch update: <reason>                or a branch update that did not land)
    checks:  skipped: <no forge | no workflows | none reported>
    split:   <new-id> <title>                          (one per bead of a needs-split cut)
+   owed:    <task-id> <script>:<case> <branch> <tip SHA> <owed | pass | fail>
    worktrees: <absolute path> <unmerged <worktree branch> | <error>>
    stray:   <path>
    stash:   <stash list line>
    resume:  /dev:implement-task <task-id>
    ```
 
-   A run that did not deliver has no `PR:` line. The `failed:`, `checks:`, `split:`, `worktrees:`, `stray:` and `stash:` lines appear only with content; the `resume:` line always appears, naming the first new bead after a split. A spawned run ends with the same block, read by its caller. When `resume:` names `<task-id>` and the task is not delivered, typing it in the repo would stop at step 2's switch while the owner worktree holds `<branch>` (git refuses to switch to a branch another worktree has checked out), so the caller spawns again with the same brief. After a split, `resume:` names the first new bead, which no worktree holds on `feat/<new-id>`: it is typed in the repo, or spawned with a brief naming an owner worktree of its own. A delivered task needs no spawn: a rerun reports it from its notes, unless its open PR is conflicted or a branch update is left undelivered (next paragraph). A `merge state unknown` line is the exception, answered as step 1 says.
+   A run that did not deliver has no `PR:` line. The `failed:`, `checks:`, `split:`, `owed:`, `worktrees:`, `stray:` and `stash:` lines appear only with content (a `fail` state also gives the `failed:` line of the orchestration doc's Owed run); the `resume:` line always appears, naming the first new bead after a split. A spawned run ends with the same block, read by its caller. When `resume:` names `<task-id>` and the task is not delivered, typing it in the repo would stop at step 2's switch while the owner worktree holds `<branch>` (git refuses to switch to a branch another worktree has checked out), so the caller spawns again with the same brief. After a split, `resume:` names the first new bead, which no worktree holds on `feat/<new-id>`: it is typed in the repo, or spawned with a brief naming an owner worktree of its own. A delivered task needs no spawn: a rerun reports it from its notes, unless its open PR is conflicted or a branch update is left undelivered (next paragraph). A `merge state unknown` line is the exception, answered as step 1 says.
 
    A delivered task whose open PR has since conflicted, or whose branch update is left
    undelivered, gets the update from either form: typed in the repo when no other worktree
    holds `<branch>`, or spawned with a brief naming an owner worktree. A spawned
    update that ends on `failed:` is spawned again with the same brief, as an
-   undelivered task is.
+   undelivered task is. A branch update that delivers runs step 5's **Owed runs** after its
+   delivery, as any delivery does.
 
 ## Branch update
 
@@ -240,5 +249,5 @@ is left. Every other update starts at step 1.
 8. **Notes.** Record the delivery as the Delivery section does:
    a new `delivered:` note, then a new `pr:` note naming the same PR. A task
    left open by a merge conflict or a red check closes here, by step 5 of Steps (Close at
-   delivery); a closed one gets the two notes alone. Go to step 6 of Steps, the update's
-   worktree being the landed task's.
+   delivery); a closed one gets the two notes alone. Go to step 5's **Owed runs** of
+   Steps, then to step 6, the update's worktree being the landed task's.

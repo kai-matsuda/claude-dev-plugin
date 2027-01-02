@@ -257,6 +257,9 @@ add mode, a PR closed unmerged refuses, an open one continues on the story's bra
 a branch-form note or no forge is decided locally, else asked. It is how a sealed story
 stays sealed. `/dev:implement-task` runs the same guard on an open standalone task with a
 `pr:` note: merged and closed-unmerged refuse, an open one delivers again.
+`/dev:implement-story` also asks the same forge query, for its answer alone, of a story
+with no open `ready-for-agent` task whose branch does not resolve locally, to decide
+whether its owed runs are read.
 _Avoid_: merge check, PR check, seal check
 
 **Check command**:
@@ -282,14 +285,27 @@ _Avoid_: pre-flight, verification step
 **Fixture case**:
 A case in a fixture test (a `scripts/test-fixture-*.sh` that ends in `run_phases`),
 whose seam is a live subagent run: `seed <case>`, the skill run, then `assert <case>`. The
-check command skips one that was never run, so the task gate runs every case the task's diff adds or
-changes, and a new or changed case with no assert record is a blocking finding.
+check command skips one that was never run, so the task gate runs every case the task's
+diff adds or changes that is not an **Owed run**, and a new or changed case with no assert
+record is a blocking finding unless it is owed.
 _Avoid_: fixture test case, live case
 
 **Assert record**:
 The output of a fixture case's `assert`, which the task orchestrator keeps beside the
-check record (`<owner>/.tmp/checks/<tree>/assert-<case>`) and notes on the task bead.
+check record (`<owner>/.tmp/checks/<tree>/assert-<case>`) and notes on the task bead. The
+top-level session keeps an **Owed run**'s the same way, as `assert-<script>-<case>`.
 _Avoid_: assert log, fixture result
+
+**Owed run**:
+A **Fixture case** whose printed brief needs agent levels below its runner, the session
+that follows the brief, which the task gate does not run: the task orchestrator notes it
+`owed <script>:<case>:` on the task and reports it, and the top-level session carries it
+out after the delivery, also on a rerun that finds the unit delivered, noting the result as
+an `assert <script>:<case>:` note that settles it when it passes, or when it fails and the
+PR is not open (the orchestration doc's Owed run). A finished story "owed"
+its epic review (`/dev:implement-spec`) is a different sense: that is a review still to run,
+not a case.
+_Avoid_: deferred run, handed-up case
 
 **Seam run**:
 An implementer's own run of the tests at its unit's test seams (its touched modules, for a
@@ -333,7 +349,8 @@ _Avoid_: check gate, test gate, lint gate, seam gate
 The task tier's gate, run by the task orchestrator on the task branch: the check command,
 then the two-axis review, one loop. It exits when the checks are green on the tip the
 review called clean; a live run of each **Fixture case** the task's diff adds or changes
-runs beside the checks. A red or a blocking verdict goes to a fresh implementer by pointer
+runs beside the checks, except an **Owed run**, which the gate leaves to the top-level
+session. A red or a blocking verdict goes to a fresh implementer by pointer
 brief and the loop starts over, three such fix-ups per unit per invocation and the fourth
 `failed`; a minors fix-up and a conflict resolution move the tip, so the checks rerun, but
 no reviewer runs again and no budget is spent: the gate exits on the moved tip once its
@@ -736,7 +753,9 @@ _Avoid_: phase
 **Epic-level stage**:
 A stage that works the whole feature across its owner repos: the story cut, the task cut
 and the `/dev:implement-spec` epic orchestrator. It writes to an owner repo only through that repo's beads
-database; files, `.gitignore` entries and commits there are the story orchestrator's (ADR 0010).
+database; files, `.gitignore` entries and commits there are the story orchestrator's (ADR 0010),
+except the detached worktree `owed-<task-id>` of an **Owed run**, which holds no commit and
+is removed after, and the run's assert record and note.
 _Avoid_: feature-level skill
 
 **Dev plugin**:
