@@ -57,8 +57,8 @@ sec	the cut-off probe enumerates the local branches	git -C <owner> for-each-ref 
 sec	the cut-off probe counts a prunable entry as unregistered	counts as unregistered, not as a worktree
 sec	the cut-off probe's pruned branch is a gate entry too	that lists `<task-id>` is a gate entry too
 sec	the cut-off probe restores only the newest hit's worktree	only the winner's worktree is restored
-sec	the cut-off probe restores a harness branch to its harness path, which step 9 sweeps	git -C <owner> worktree add <owner>/.claude/worktrees/agent-<id> <its branch>
-sec	the cut-off probe restores a task branch to its hand-rolled path, which step 9 sweeps	git -C <owner> worktree add <owner>/.worktrees/<slug> <its branch>
+sec	the cut-off probe restores a harness branch to its harness path, which step 9 sweeps	workflow-worktree add <owner> agent <id> -
+sec	the cut-off probe restores a task branch to its hand-rolled path, which step 9 sweeps	workflow-worktree add <owner> task <slug> -
 sec	the cut-off probe stops and reports when the restore path is taken	stop and report it rather than choose another path
-sec	the cut-off probe's restore prunes with the sandbox disabled	git -C <owner> worktree prune` with the sandbox disabled, unless the harness doc's Worktrees says it need not be
+sec	the cut-off probe's restore prunes with the Worktree command	First `workflow-worktree prune <owner>`
 sec	the Bead trailer match is an exact line match	an exact line match

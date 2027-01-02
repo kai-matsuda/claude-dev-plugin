@@ -173,6 +173,13 @@ split the caller removes it when it is clean. After a failure or a cut-off it st
 later spawn to reuse, unless only the typed form can go on. The spawned run takes it as its
 owner in place of the session's repo and never removes it.
 
+**Worktree command**:
+The plugin's `bin/workflow-worktree`, which makes, removes and prunes the worktrees the
+workflow uses and no others. It refuses any other path or branch, and an owner repo it
+cannot trust, inside the sandbox or out; with the baseline settings pasted it runs outside.
+It never forces a removal and keeps the branch. The harness doc's Worktrees introduces it.
+_Avoid_: worktree script, worktree helper
+
 **Text blocker**:
 A line under a story's `## Blocked by` naming the bead that story waits on: a human gate
 task, or another story, in any repo's database, the story's own included. The feature's
@@ -814,10 +821,11 @@ trailer hook (the script, `bin/commit-trailers`, ships in the plugin; the hook c
 gitconfig snippet from which setup generates `git config --global` commands the owner runs,
 with no script copy), and
 the lines the runbook has the owner add by hand (the `~/src` sandbox allowlist,
-`beads.role`, `BD_EXPORT_AUTO`). `/dev:setup` checks the prerequisites, compares the baseline's sandbox exclusions and
-forge-wait allows with the owner's `~/.claude/settings.json`, and hands the owner
-the stub, the baseline and the hook's gitconfig lines, nothing more; on Kai's own machines
-chezmoi applies all of it, so the skill finds nothing missing there.
+`beads.role`, `BD_EXPORT_AUTO`). `/dev:setup` checks the prerequisites,
+compares the baseline's sandbox exclusions and its `forge-wait` and `workflow-worktree`
+allows with the owner's `~/.claude/settings.json`, and hands the owner the stub, the
+baseline and the hook's gitconfig lines, nothing more; on Kai's own machines chezmoi applies
+all of it, so the skill finds nothing missing there.
 _Avoid_: bootstrap, onboarding
 
 **Repo setup**:
@@ -830,7 +838,7 @@ _Avoid_: project config
 The settings snippet the dev plugin ships for the machine setup: the denies on secret
 files, the asks on destructive git and on pushing beads, the `bd` allow, and the sandbox
 enabled with the beads and Dolt directories writable and push and fetch outside it. It
-holds nothing org-specific apart from one sandbox exclusion and one allow for the plugin's own
-`forge-wait` (see Forge gate); toolchain, registry and forge-CLI lines are the machine
-owner's.
+holds nothing org-specific apart from the sandbox exclusions and allows for the plugin's own
+`forge-wait` (see Forge gate) and `workflow-worktree` (see Worktree command); toolchain,
+registry and forge-CLI lines are the machine owner's.
 _Avoid_: recommended settings, the settings file

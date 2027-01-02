@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Report each prerequisite of the dev plugin as present or missing. Read-only: it writes
 # nothing, anywhere. Exit 0 when all are present, 1 when any prerequisite is missing. The
-# baseline settings lines (exclusions and forge-wait permissions), though they start `missing:`,
-# are informational and set no exit code. When no prerequisite is missing, the last line says
+# baseline settings lines (exclusions, and the permissions for the plugin's own forge-wait and
+# workflow-worktree), though they start `missing:`, are informational and set no exit code. When no prerequisite is missing, the last line says
 # how many are not merged and what is left to confirm; when one is missing the script exits 1
 # before that line.
 # SETUP_PLUGINS_DIR overrides the plugins directory (default ~/.claude/plugins).
@@ -50,8 +50,8 @@ else echo "confirm: Atlassian MCP (claude.ai connector or mcpServers entry; chec
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 
-# The baseline's sandbox.excludedCommands and forge-wait allow entries against the user's
-# settings file, so an owner whose sandboxed push fails sees which exclusion is not pasted.
+# The baseline's sandbox.excludedCommands and its allow entries for the plugin's own commands
+# (forge-wait, workflow-worktree) against the user's settings file, so an owner whose sandboxed push fails sees which exclusion is not pasted.
 # Informational like the Atlassian line: it sets no exit code. An absent or unreadable file, or no
 # jq to read it, is a confirm: line. An empty file or one holding null is readable and holds no
 # entry, so each compared entry is missing: from it. Exact string match, as the entries are the rules.
@@ -61,7 +61,7 @@ if lacking=$(jq -r --slurpfile have "$settings" '
      ($have[0] // {}) as $s
      | (.sandbox.excludedCommands[] | select(. as $e | ($s.sandbox.excludedCommands // []) | index($e) | not)
         | "missing: sandbox.excludedCommands entry " + .),
-       (.permissions.allow[] | select(test("forge-wait"))
+       (.permissions.allow[] | select(test("forge-wait|workflow-worktree"))
         | select(. as $e | ($s.permissions.allow // []) | index($e) | not)
         | "missing: permissions.allow entry " + .)' "$here/baseline-settings.json" 2>/dev/null); then
   [ -z "$lacking" ] || { echo "$lacking"; while IFS= read -r _; do unmerged=$((unmerged+1)); done <<<"$lacking"; }
@@ -71,10 +71,10 @@ else unread=1; echo "confirm: baseline settings ($settings absent or unreadable,
 echo; echo "=== paste into ~/.claude/CLAUDE.md ==="; cat "$here/claude-md-stub.md"
 echo
 echo "=== merge into ~/.claude/settings.json (merge the arrays; do not replace) ==="
-# the forge-wait rules name the bare command Claude Code puts on the Bash tool's PATH from the
-# plugin's bin/ while the plugin is enabled, so the pair names no plugin version and is pasted
-# once; with the plugin disabled the command is not found (dev-21sr, INFRA-44;
-# skills/setup/SKILL.md)
+# the forge-wait and workflow-worktree rules name the bare command Claude Code puts on the Bash
+# tool's PATH from the plugin's bin/ while the plugin is enabled, so they name no plugin version
+# and are pasted once; with the plugin disabled the command is not found (dev-21sr, INFRA-44,
+# dev-god2). skills/setup/SKILL.md says more.
 cat "$here/baseline-settings.json"
 # the commit-msg hook: its command names the bare `commit-trailers` from the plugin's bin/, so
 # the lines name no path or version. One command per entry of the shipped snippet, in its

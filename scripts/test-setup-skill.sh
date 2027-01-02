@@ -29,7 +29,7 @@ fx_check "baseline asks on destructive git and bd dolt push" jq -e '
 fx_check "baseline ask entries take any argument, bare commands included" jq -e '
   .permissions.ask | map(select(test("git reset --hard|git clean|bd dolt push"))) | all(endswith("*)") and (endswith(" *)") | not))' "$snippet"
 fx_check "baseline excluded commands take any argument, bare commands included" jq -e '
-  .sandbox.excludedCommands | map(select(test("forge-wait") | not)) | all(endswith("*") and (endswith(" *") | not))' "$snippet"
+  .sandbox.excludedCommands | map(select(test("forge-wait|workflow-worktree") | not)) | all(endswith("*") and (endswith(" *") | not))' "$snippet"
 fx_check "baseline denies Read and Edit alike on every secret path" jq -e '
   .permissions.deny | (map(select(startswith("Read("))|.[5:-1]) | sort) == (map(select(startswith("Edit("))|.[5:-1]) | sort)' "$snippet"
 fx_check "every destructive-git ask and excluded git entry has a git -C form too" jq -e '
@@ -65,11 +65,11 @@ fx_check "baseline excludes forge-wait with its five arguments from the sandbox"
   .sandbox.excludedCommands | index($p) != null' "$snippet"
 fx_check "baseline allows forge-wait with its five arguments without a prompt" jq -e --arg p "Bash($fw_pat)" '
   .permissions.allow | index($p) != null' "$snippet"
-fx_check "baseline exempts no forge CLI and no other script, only forge-wait" jq -e '
-  (.sandbox.excludedCommands + .permissions.allow)
-  | map(select(test("gh|tea|forge|scripts"))) | length == 2 and all(startswith("Bash(forge-wait ") or startswith("forge-wait "))' "$snippet"
-fx_check "baseline names no path and no placeholder in the forge-wait pair" jq -e '
-  (.sandbox.excludedCommands + .permissions.allow) | map(select(test("forge-wait"))) | all(test("/|FORGE_WAIT") | not)' "$snippet"
+fx_check "baseline exempts no forge CLI, no git worktree and no other script, only forge-wait and workflow-worktree" jq -e '
+  (.sandbox.excludedCommands + .permissions.allow) | map(sub("^Bash\\("; "") | select(test("gh|tea|forge|scripts|worktree")))
+  | length == 8 and all(startswith("forge-wait ") or startswith("workflow-worktree "))' "$snippet"
+fx_check "baseline names no path and no placeholder in the plugin commands' pairs" jq -e '
+  (.sandbox.excludedCommands + .permissions.allow) | map(select(test("forge-wait|workflow-worktree"))) | all(test("/|FORGE_WAIT") | not)' "$snippet"
 fx_check "no exclusion or allow entry starts with a wildcard" jq -e '
   (.sandbox.excludedCommands + .permissions.allow) | map(sub("^Bash\\("; "")) | all(startswith("*") | not)' "$snippet"
 no_org() { ! jq -c '[.. | strings]' "$1" |
@@ -159,16 +159,16 @@ fx_check "full machine prints the baseline snippet as the file holds it" prints_
 fx_check "full machine prints no FORGE_WAIT_PATH placeholder" bash -c '! grep -q "FORGE_WAIT_PATH" <<<"$1"' _ "$out"
 fx_check "the plugin ships forge-wait as an executable in bin/" test -x "$repo_root/bin/forge-wait"
 fx_check "the plugin no longer ships forge-wait.sh under scripts/" bash -c '[ ! -e "$1" ]' _ "$repo_root/scripts/forge-wait.sh"
-# what the printed rules match, as a shell glob. fw_rule_match models a matcher that splits a
+# what the printed rules match, as a shell glob. rules_match models a matcher that splits a
 # compound command on && || ; | & and requires every part to match (how permission rules are
 # documented to behave; on Claude Code 2.1.308 sandbox.excludedCommands also took no compound
 # command, dev-re7g);
-# fw_whole_match models one that does not split and globs the whole string
-fw_rules() { # the printed rule pair, one per line
-  jq -r '(.sandbox.excludedCommands[], (.permissions.allow[] | sub("^Bash\\("; "") | sub("\\)$"; ""))) | select(test("forge-wait"))' \
-    <<<"$1"
+# rules_match_unsplit models one that does not split and globs the whole string
+plugin_rules() { # <settings> <command>: the printed rule pair of a plugin command, one per line
+  jq -r '(.sandbox.excludedCommands[], (.permissions.allow[] | sub("^Bash\\("; "") | sub("\\)$"; ""))) | select(startswith($c + " "))' \
+    --arg c "$2" <<<"$1"
 }
-fw_rule_match() { # <command>
+rules_match() { # <rules> <command>
   local pat seg
   while IFS= read -r pat; do
     while IFS= read -r seg; do
@@ -177,17 +177,17 @@ fw_rule_match() { # <command>
     done < <(printf '%s\n' "$2" | sed -e 's/&&/;/g' -e 's/||/;/g' -e 's/|/;/g' -e 's/&/;/g' | tr ';' '\n')
   done <<<"$1"
 }
-fw_whole_match() { # <rules> <command>: every rule globbed against the whole command string, unsplit
+rules_match_unsplit() { # <rules> <command>: every rule globbed against the whole command string, unsplit
   local pat
   while IFS= read -r pat; do [[ $2 == $pat ]] || return 1; done <<<"$1"
 }
-fw_printed=$(fw_rules "$(cat "$snippet")")
-fw_hit() { fw_rule_match "$fw_printed" "$1"; }
+fw_printed=$(plugin_rules "$(cat "$snippet")" forge-wait)
+fw_hit() { rules_match "$fw_printed" "$1"; }
 fw_miss() { ! fw_hit "$1"; }
 fx_check "the printed rules are two, one exclusion and one allow" test "$(grep -c . <<<"$fw_printed")" = 2
 fx_check "the printed rules match the bare command with its five arguments" fw_hit "forge-wait /x/owner gh a/b 12 abc1234"
 fx_check "the printed rules match the bare command with the tea forge" fw_hit "forge-wait /x/owner tea o/r 3 abc1234"
-# note: fw_rule_match splits a compound command first, so the compound checks below would also pass
+# note: rules_match splits a compound command first, so the compound checks below would also pass
 # under a free-trailing-* rule; the whole-string check below is what tells the two rules apart
 fx_check "the printed rules miss a compound command after the five arguments" fw_miss "forge-wait /x gh a/b 1 c && touch /x/y"
 fx_check "the printed rules miss a command chained with ;" fw_miss "forge-wait /x gh a/b 1 c; rm -rf /x"
@@ -196,12 +196,12 @@ fx_check "the printed rules miss a command run first" fw_miss "touch /x/y && for
 fx_check "the printed rules miss the command with four arguments" fw_miss "forge-wait /x gh a/b 1"
 # tells the five-* rule from a free trailing * ("forge-wait *"): the call with a short argument
 # list matches the free rule and misses the printed one
-fx_check "a free trailing * rule would match the command with three arguments" fw_rule_match "forge-wait *" "forge-wait /x gh a/b"
+fx_check "a free trailing * rule would match the command with three arguments" rules_match "forge-wait *" "forge-wait /x gh a/b"
 fx_check "the printed rules miss the command with three arguments" fw_miss "forge-wait /x gh a/b"
 # known limit: a glob cannot stop the whole-string match, so if the matcher does not split a
 # compound command, the five * words span "a b c d e && touch /x/y" and the rule matches it; the
 # script's own argument checks and a matcher that splits are what stop it, not the glob
-fx_check "known limit: unsplit, the printed rules match a compound command whose first part has five words" fw_whole_match "$fw_printed" "forge-wait /x gh a/b 1 c && touch /x/y"
+fx_check "known limit: unsplit, the printed rules match a compound command whose first part has five words" rules_match_unsplit "$fw_printed" "forge-wait /x gh a/b 1 c && touch /x/y"
 fx_check "the printed rules miss the command with no arguments" fw_miss "forge-wait"
 # PATH=... forge-wait starts with PATH=, so the rule text does not match it
 fx_check "the printed rules miss a PATH=-prefixed call" fw_miss "PATH=/x/evil:/usr/bin forge-wait /x gh a/b 1 c"
@@ -209,6 +209,24 @@ fx_check "the printed rules miss a differently named command" fw_miss "forge-wai
 fx_check "the printed rules miss a path-qualified forge-wait" fw_miss "/home/owner/src/x/bin/forge-wait /x gh a/b 1 c"
 fx_check "the printed rules miss a gh command carrying forge-wait as an argument" fw_miss "gh pr merge forge-wait x y z w"
 fx_check "the printed rules miss a tea command" fw_miss "tea pr list --repo /x"
+# the worktree command (dev-god2): one rule pair per subcommand, a * per argument
+fx_check "the plugin ships workflow-worktree as an executable in bin/" test -x "$repo_root/bin/workflow-worktree"
+ww_hit() { # <command>: the exclusion and the allow of its subcommand both match it
+  local rules; rules=$(plugin_rules "$(cat "$snippet")" "$(cut -d' ' -f1,2 <<<"$1")")
+  [ "$(grep -c . <<<"$rules")" = 2 ] && rules_match "$rules" "$1"
+}
+ww_miss() { ! ww_hit "$1"; }
+fx_check "the printed rules match an add" ww_hit "workflow-worktree add /x/owner task dev-a1 feat/x"
+fx_check "the printed rules match a remove" ww_hit "workflow-worktree remove /x/owner /x/owner/.worktrees/dev-a1"
+fx_check "the printed rules match a prune" ww_hit "workflow-worktree prune /x/owner"
+fx_check "the printed rules miss an add short of an argument" ww_miss "workflow-worktree add /x/owner task dev-a1"
+fx_check "the printed rules miss a remove short of an argument" ww_miss "workflow-worktree remove /x/owner"
+fx_check "the printed rules miss a prune with no owner" ww_miss "workflow-worktree prune"
+fx_check "the printed rules miss another subcommand" ww_miss "workflow-worktree list /x/owner"
+fx_check "the printed rules miss a compound command" ww_miss "workflow-worktree prune /x/owner && touch /x/y"
+fx_check "the printed rules miss a path-qualified workflow-worktree" ww_miss "/x/bin/workflow-worktree prune /x/owner"
+fx_check "known limit: unsplit, the printed prune rules match a compound command" \
+  rules_match_unsplit "$(plugin_rules "$(cat "$snippet")" "workflow-worktree prune")" "workflow-worktree prune /x/owner && touch /x/y"
 # the trailer hook's gitconfig snippet (dev-ekcl.1.3, INFRA-47): the printed `git config --global`
 # commands are generated from it, one per entry in the snippet's order; a repeated key is added,
 # not replaced, so pasting the lines twice leaves each key once
@@ -308,7 +326,7 @@ run hookmiss
 fx_check "no hook command installed reports the trailer hook missing" grep -q '^trailer hook: missing' <<<"$out"
 fx_check "a missing trailer hook leaves the exit code alone" test "$rc" = 0
 
-# the baseline exclusions and forge-wait permissions against the user's settings.json, read from the
+# the baseline exclusions and the plugin commands' permissions against the user's settings.json, read from the
 # machine's $HOME/.claude/settings.json: one missing: line per baseline entry the file lacks,
 # a confirm: line when the file is absent or unreadable or jq is not there to read it, the exit code
 # left alone by these lines (only a missing prerequisite sets it); an empty file or one holding
@@ -329,6 +347,10 @@ fx_check "settings holding every baseline exclusion exit 0" test "$rc" = 0
 jq 'del(.permissions.allow[] | select(startswith("Bash(forge-wait")))' "$work/setfull/home/.claude/settings.json" >"$work/setlack/home/.claude/settings.json"
 run setlack
 fx_check "settings lacking the forge-wait permission print a missing: line naming it" grep -qxF 'missing: permissions.allow entry Bash(forge-wait * * * * *)' <<<"$out"
+jq 'del(.permissions.allow[] | select(startswith("Bash(workflow-worktree prune"))) | del(.sandbox.excludedCommands[] | select(startswith("workflow-worktree add")))' "$work/setfull/home/.claude/settings.json" >"$work/setlack/home/.claude/settings.json"
+run setlack
+fx_check "settings lacking a workflow-worktree permission print a missing: line naming it" grep -qxF 'missing: permissions.allow entry Bash(workflow-worktree prune *)' <<<"$out"
+fx_check "settings lacking a workflow-worktree exclusion print a missing: line naming it" grep -qxF 'missing: sandbox.excludedCommands entry workflow-worktree add * * * *' <<<"$out"
 run setabsent
 fx_check "an absent settings file prints a confirm: line, not missing:" bash -c 'grep -q "^confirm: baseline settings" <<<"$1" && ! grep -q "^missing: sandbox" <<<"$1"' _ "$out"
 fx_check "an absent settings file leaves the exit code alone" test "$rc" = 0
@@ -338,7 +360,7 @@ fx_check "an unreadable settings file prints a confirm: line, not missing:" bash
 fx_check "an unreadable settings file leaves the exit code alone" test "$rc" = 0
 
 # an empty file and a null file are readable with no entries: every baseline entry is reported
-baseline_entries=$(jq '[.sandbox.excludedCommands[], (.permissions.allow[] | select(test("forge-wait")))] | length' "$snippet")
+baseline_entries=$(jq '[.sandbox.excludedCommands[], (.permissions.allow[] | select(test("forge-wait|workflow-worktree")))] | length' "$snippet")
 : >"$work/setempty/home/.claude/settings.json"
 printf 'null\n' >"$work/setnull/home/.claude/settings.json"
 for m in setempty setnull; do

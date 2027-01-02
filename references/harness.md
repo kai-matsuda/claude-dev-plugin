@@ -177,34 +177,65 @@ harness creates the worktree under `.claude/worktrees/agent-<id>/` on a branch n
 working directory, so the brief carries no paths and the subagent runs plain commands with
 no `cd`. The harness removes it again if the subagent changed nothing.
 
-Fall back to a hand-rolled `git worktree add .worktrees/<task-slug> -b task/<task-slug>`
+Fall back to a hand-rolled worktree at `<owner>/.worktrees/<task-slug>` on
+`task/<task-slug>`, made with `workflow-worktree add <owner> task <task-slug> <branch>`,
 only when `isolation` is unavailable or the brief says `worktree route: hand-rolled` (a
 spawned `/dev:implement-task`'s task orchestrator, whose owner is a worktree: an isolation
 worktree lies outside the owner, where the orchestration doc's Cut-off probe does not
 look). On that route the brief gives the subagent its absolute worktree path, and the
 subagent reaches it with `git -C <path>` and absolute file paths. A branch update
 (`/dev:implement-task`'s "Branch update") takes this route too, typed or spawned.
-Removing a worktree keeps its `task/<task-slug>` branch, so on a later run `-b` fails
-with "branch already exists": run `git worktree prune` (with the sandbox disabled unless the
-paragraph below says it need not be), then re-add it without `-b`
-(`git worktree add .worktrees/<task-slug> task/<task-slug>`).
+Removing a worktree keeps its `task/<task-slug>` branch. On a later run the same add checks
+that branch out as it is, and reuses a worktree already there on it; where the directory was
+deleted but is still registered, `workflow-worktree prune <owner>` goes first.
 
-`git worktree remove` and `git worktree prune` run with the sandbox disabled, because
-the sandbox denies deletes under the git common directory's `worktrees/` unless that
-directory lies under a path the session may write; where it does, both run plain. The
-directory is where `git rev-parse --path-format=absolute --git-common-dir` says, which is
-not under the checkout when `.git` is a file. Inside the sandbox a denied remove or prune
-fails with `Operation not permitted` (or `could not lock config file <path>/config`, the
-common directory's) and leaves the worktree registered, which is not a git error; a
-failure outside the sandbox is real, and so is one in a plain run where that directory
-lies under a path the session may write, since the sandbox denies nothing there. A doc
-that tells an agent to remove or prune a worktree cites this rule in those words, "unless
-the harness doc's Worktrees says it need not be", and leaves the reason here.
+**Worktree command.** Every worktree the workflow makes, removes or prunes itself goes
+through the plugin's `workflow-worktree`, called by its bare name, never through git's own
+worktree commands (dev-god2):
 
-Either way the worktree starts on the wrong base: the harness branches from
+- `workflow-worktree add <owner> <kind> <id> <start>` prints `made <path>` or
+  `reused <path>`. The kind sets the path and the branch: `backlog` is
+  `<owner>/.worktrees/backlog-<id>` on `feat/<id>`, `task` is
+  `<owner>/.worktrees/<id>` on `task/<id>`, `agent` is
+  `<owner>/.claude/worktrees/agent-<id>` on `worktree-agent-<id>`, and `owed` is
+  `<owner>/.worktrees/owed-<id>` detached at the full SHA `<start>`. A branch that exists is
+  checked out as it is. A missing one is made from `<start>`, a local branch, a
+  remote-tracking branch such as `origin/main` or a full SHA, with no upstream. With `-` as
+  `<start>` a missing branch is refused, not made; the kind `agent` takes no other
+  `<start>`.
+- `workflow-worktree remove <owner> <path>` prints `removed <path>` and keeps the branch.
+  `<owner>` is the checkout whose `.worktrees/` or `.claude/worktrees/` holds the path. It
+  refuses a worktree with uncommitted changes, a locked one, one that holds another worktree
+  or a submodule, and one whose path and branch are not the workflow's.
+- `workflow-worktree prune <owner>` drops the unlocked entries that have no `gitdir` file
+  or whose worktree's `.git` file no longer exists, as when its directory was deleted.
+
+Exit 1 with `error: <text>` is a failure of git or the file system, exit 2 with
+`refused: <reason>` a refusal; both are real, so the line is reported and the call is not
+rerun with the sandbox disabled. Five have a next step. An `add` cut off or failed while it
+wrote the files leaves the worktree locked, and the same `add` finishes it, unless the line
+says `invalid path` or `git takes no such path`: then the commit holds a path git refuses,
+and it is not run again. One that says `<name>.lock: File exists` met another git command's
+lock: the same `add` is run again once that command is done, and a lock that no
+running command holds is the person's to delete.
+One that says `cannot make branch <branch>: <name>: File exists`, with no `.lock`, is run
+again once: if it says so again, a file that names no commit or a directory that is not
+empty lies where the branch would go, and that is the person's to delete.
+One that says `cannot make branch <branch>: <name> was swapped` found part of the git
+directory replaced while it ran: it is not run again, since what lies there now may be taken
+as the branch, and the person looks at it first. A refusal that names `/dev:setup` means the
+command could not write in the home directory: it ran inside the sandbox, since the call
+matched no `workflow-worktree` entry of the setup baseline (not merged, or the call was not
+plain), or that directory is not writable. Stop and report that.
+Each call is its own plain Bash call, never part of a compound one, since the baseline's
+entries are written for the plain call. Files are written as committed, so a file kept in
+Git LFS is left as its pointer.
+
+Either way the worktree may start on the wrong base: the harness branches from
 `origin/<default-branch>` (unless the repo sets `worktree.baseRef: "head"`), and a
-hand-rolled one from whatever was checked out. The subagent's first act is to reset onto the
-integration branch tip with `git reset --keep <branch>`, the command the task orchestrator's step 2 names.
+hand-rolled one on a branch an earlier run left is at that run's tip. The subagent's first
+act is to reset onto the integration branch tip with `git reset --keep <branch>`, the
+command the task orchestrator's step 2 names.
 
 **Literal paths.** Inside a harness worktree, a guard checks each `git` and `bd` call
 against the worktree and refuses one whose path comes from a shell variable or sits in a
@@ -234,13 +265,18 @@ saw the sandbox's `/tmp/claude-502` there, and its heredocs passed with and with
 line, which makes the agent independent of the draw. Two riders, from that probe. Shell
 state does not survive a Bash call (the next call saw the old `TMPDIR` again), so the
 `export` is repeated at the head of every call that runs `mktemp`, a heredoc or a script:
-`export TMPDIR=<worktree>/.tmp; <command>`. A `git` call takes no such prefix: git runs alone,
-each git call its own Bash call with no `export` in front. A script runs as that prefix and the script call alone: its exit code is read from the tool result and a saved log is read in a separate call, with no `time` wrapper, no `; echo rc=$?` and no redirect chained into a grep, since the worktree guard refuses a chain it cannot verify as a script run (dev-zy89). And macOS `mktemp` (`/usr/bin/mktemp` on
-Darwin 27, whatever its manual says of `-t`) ignores `TMPDIR` altogether, with or without
-`-t`, and uses the user temp directory under `/var/folders`, so `mktemp -d` always takes
-an explicit template under the directory, `mktemp -d <worktree>/.tmp/<name>.XXXXXX` (the
-bare form failed under the export, the template form passed;
-`scripts/fixture-test-lib.sh`'s `fx_scratch_dir` is the same form).
+`export TMPDIR=<worktree>/.tmp; <command>`. A `git` call takes no such prefix:
+git runs alone, each git call its own Bash call with no `export` in front. Nor does a
+`workflow-worktree` call: the baseline's entries match only a call that starts with that
+name (dev-god2). A script runs as that prefix and the script call alone: its exit code is
+read from the tool result and a saved log is read in a separate call, with no `time`
+wrapper, no `; echo rc=$?` and no redirect chained into a grep, since the worktree guard
+refuses a chain it cannot verify as a script run (dev-zy89). And macOS `mktemp`
+(`/usr/bin/mktemp` on Darwin 27, whatever its manual says of `-t`) ignores `TMPDIR`
+altogether, with or without `-t`, and uses the user temp directory under `/var/folders`,
+so `mktemp -d` always takes an explicit template under the directory,
+`mktemp -d <worktree>/.tmp/<name>.XXXXXX` (the bare form failed under the export, the
+template form passed; `scripts/fixture-test-lib.sh`'s `fx_scratch_dir` is the same form).
 
 **Throwaway git repos.** A worktree agent that needs a throwaway git repo does not run a
 plain `git init`. It sources `scripts/fixture-test-lib.sh` with `repo_root` set to the
@@ -264,7 +300,7 @@ rather than treating the call as failed, or reach for `jq` when the input is JSO
 
 **Nothing else goes under `/tmp` or the inherited `$TMPDIR`.** A subagent's file-edit
 permissions are scoped to the session's working directories, so a worktree there
-`git worktree add`s fine and then every Write inside it is denied. It looks like a
+can be made and then every Write inside it is denied. It looks like a
 permissions bug on the path, not a location mistake. The same goes for a file handed to a command that may run outside the sandbox
 (`gh pr edit --body-file`): the sandboxed and unsandboxed runs see
 different `$TMPDIR`s, so the file is written under `.spec-notes/` or the command fails with

@@ -94,7 +94,9 @@
 #      reinitialising on an abort, checked with bd where whose failure names the init commit,
 #      which /setup-repo cites without restating and the story publish follows, a failed
 #      init there a no (dev-zyx), and its "Has a database" rule (.beads/ exists and bd where
-#      names it), which every other gating skill cites (dev-e87);
+#      names it), which every other gating skill cites (dev-e87); harness.md's Worktree command
+#      forms and how it is called, and /setup's warning on where its rule pairs are not merged
+#      (dev-god2);
 #   7. /story-to-tasks: the spec fetch pointer, the story cutter and publish triggers, the
 #      design field read, the one test and "home <home name>" in the template's Parent line,
 #      the pair read per edge (one bump per publish blocker, Dependency:/Dependent: lines),
@@ -120,8 +122,8 @@
 #      feat/<story-id> keyed or not, a delivered story with an open agent task passes one
 #      merge guard (MERGED, CLOSED unmerged, OPEN, ask), a story-closure wait says to merge
 #      and run /close-story, and the sibling line is <repo> <story-id> <url> (chezmoi-9v4.1.5,
-#      ADR 0011), and its clean-up step removes worktrees with the sandbox disabled up front
-#      unless the harness doc's Worktrees says it need not be, sweeps every worktree-agent-* and .worktrees/ worktree whose branch is merged into the
+#      ADR 0011), and its clean-up step prunes and removes worktrees with the Worktree command
+#      (dev-god2), sweeps every worktree-agent-* and .worktrees/ worktree whose branch is merged into the
 #      integration branch, earlier runs' included, and reports a locked or unmerged one in the
 #      report's worktrees: line instead of forcing it (chezmoi-73d), only inside the owner
 #      checkout's resolved top level and not inside a linked worktree nested there (dev-114,
@@ -721,9 +723,6 @@ pin_never_through_c='never through `-C`'
 pin_bd_close='bd -C <owner> close'
 pin_rev_parse_head='`git -C <worktree path> rev-parse HEAD`'
 pin_not_a_task_worktree='not a task worktree'
-# the reason worktree removal leaves the sandbox lives in the harness doc alone (dev-kfad)
-pin_worktree_reason_copy_desc='a second copy of the reason worktree removal leaves the sandbox'
-pin_worktree_reason_phrase='denies deletes under'
 pin_its_check_target='its Check target'
 pin_with_fresh_budget='with a fresh budget'
 pin_one_topological_pass='one topological pass'
@@ -1246,6 +1245,9 @@ while IFS= read -r f; do
       all=${skill_names#|}; all=${all%|}
       [ -z "$all" ] || lacksw "another skill's step number cited in $f (name the rule by its section or bold name)" "dev:($all)([^a-z -][^ ]*)? steps? [0-9]" ;;
   esac
+  # the Worktree command makes, removes and prunes the workflow's worktrees, so no swept doc
+  # spells git's own commands for it (dev-god2)
+  lacksw "git's own worktree add, remove or prune in $f" 'git( -C [^ `]+)? worktree (add|remove|prune)'
   # the Land script and the stray-commit script own the landing's merge of a task branch and the
   # stray-commit git log (ADR 0017), so no skill doc types either inline; a code span only (the
   # pattern opens on a backtick), "<task branch>" spelled with a space or a hyphen, and
@@ -1395,8 +1397,8 @@ hasc "an owed run's real fetch error leaves it owed for the next run" 'leaves th
 hasc "an owed run's failed fetch after a good ls-remote leaves it owed" 'a `git fetch` that then fails'
 hasc "an owed run's note may read fail, final" '`assert <script>:<case>: <pass, fail or fail, final>`'
 hasc "a gone branch runs at the last delivered: tip, never a stale local or remote-tracking ref" 'never at a local or remote-tracking `<branch>` left'
-hasc "an owed run's worktree removal cites the harness doc for the sandbox" 'disabled unless the harness doc'"'"'s Worktrees says it need not be'
-lacksf "$pin_worktree_reason_copy_desc" "$pin_worktree_reason_phrase"
+hasc "an owed run's worktree is made by the Worktree command (dev-god2)" '`workflow-worktree add <owner> owed <task-id> <tip SHA>`'
+hasc "an owed run's worktree is removed by the Worktree command (dev-god2)" '`workflow-worktree remove <owner> <owner>/.worktrees/owed-<task-id>`'
 hasc "a fix settles a failed owed run only while the PR is open (with no forge, while its branch exists)" 'PR'"'"'s branch while the PR is open (with no forge, while the branch exists). A `fail` is'
 hasc "a fail is final unless the PR is open, a PR closed unmerged included" '**final** otherwise, the Merge guard'"'"'s forge query telling the PR state'
 hasc "a typed implement-task settles a fail by a fix while the PR is open (with no forge, while its branch exists)" '`fail` with a later `pass` while the PR is open (with no forge, while the branch'
@@ -1882,15 +1884,14 @@ hasc "the preflight stays in the orchestration doc" 'The working-directory prefl
 hasc "branches from a remote ref rule" "$head_branch_from_remote_ref"
 para_has "$head_branch_from_remote_ref" "the --no-track switch" '`git switch --no-track -c <branch> origin/<x>`'
 para_has "$head_branch_from_remote_ref" "the sandbox denies the tracking write" 'denies the write to `.git/config`'
-# the reason worktree remove and prune run with the sandbox disabled is stated here once, with its
-# condition; a citing line points at this rule, and the lacksf pins on the phrase
-# pin_worktree_reason_phrase keep it out of the orchestration doc, /dev:implement-story,
-# /dev:implement-task and /dev:implement-backlog (the files they read; no other file is
-# read for it) (dev-kfad)
-hasc "worktree remove and prune run with the sandbox disabled" '`git worktree remove` and `git worktree prune` run with the sandbox disabled'
-hasc "the worktrees directory is found through git" '`git rev-parse --path-format=absolute --git-common-dir`'
-hasc "the reason names the denied deletes" 'the sandbox denies deletes under the git common directory'"'"'s `worktrees/` unless that'
-hasc "the reason carries its condition" 'directory lies under a path the session may write; where it does, both run plain'
+# the Worktree command is introduced here once; the docs that call it cite this rule, and section 5
+# bans git's own worktree commands from them (dev-god2)
+hasc "the Worktree command's add form" '`workflow-worktree add <owner> <kind> <id> <start>`'
+hasc "the Worktree command's remove form" '`workflow-worktree remove <owner> <path>`'
+hasc "the Worktree command's prune form" '`workflow-worktree prune <owner>`'
+hasc "a failed Worktree command is not rerun unsandboxed" 'rerun with the sandbox disabled. Five have a next step.'
+hasc "the Worktree command runs as its own plain call" 'Each call is its own plain Bash call, never part of a compound one'
+para_has "$head_tmpdir" "the Worktree command takes no TMPDIR prefix" '`workflow-worktree` call: the baseline'"'"'s entries match only a call that starts with that'
 fi
 if doc 6 "tracker rules" "$refs/issue-tracker.md"; then
 # a pr: note alone does not make a finished story: its last delivered: note must name the branch's
@@ -1965,6 +1966,11 @@ lacks "setup-repo restating the init rule" "$pin_never_through_c"
 hasc "setup-repo stops before the pruning" 'A stop there comes before the pruning'
 # the check target step writes no ci target: the extension is a repo owner's to add (orchestration doc, Check command)
 hasc "setup-repo writes no ci target" 'It writes no `ci` target'
+fi
+# /setup says where the unsandboxed commands' rule pairs are not merged (dev-god2)
+if doc 6 "/setup" "$skills/setup/SKILL.md"; then
+hasc "setup says where not to merge the pairs" 'Do not merge the `forge-wait` and `workflow-worktree` pairs where the plugin runs from a'
+hasc "setup names a checkout that agents can edit as that place" 'checkout that agents can edit, such as under `claude --plugin-dir .`'
 fi
 # one has-a-database rule, stated once in the tracker doc and cited by every gate: .beads/ exists
 # and bd where names it (dev-e87); section 5 sweeps a gate on the directory alone, and section 1
@@ -2232,14 +2238,12 @@ hasc "merge guard finds the default branch as step 3 says" '`<default branch>` i
 hasc "sibling line format carries the story id" '`<repo> <story-id> <url>`'
 lacks "the sibling line as <repo> <url>" '`<repo> <url>`'
 lacks "glossary's avoided term human task" "$pin_avoided_term_human_task"
-# step 9 removes worktrees with the sandbox disabled up front unless the harness doc's Worktrees
-# says it need not be (that rule holds the reason and its condition, dev-kfad), never as a
-# retry after the denial; it sweeps every worktree-agent-* and .worktrees/ worktree whose
+# step 9 prunes and removes worktrees through the Worktree command (dev-god2), never with the
+# sandbox disabled as a retry; it sweeps every worktree-agent-* and .worktrees/ worktree whose
 # branch is merged into the integration branch, earlier runs' included, and reports a locked
 # or unmerged one in the worktrees: line instead of forcing it (chezmoi-73d)
-hasc "worktree removal runs sandbox-disabled up front" 'worktree prune` run with the sandbox disabled'
-hasc "worktree removal cites the harness doc for when the sandbox need not be disabled" 'unless the harness doc'"'"'s Worktrees says it need not be'
-lacksf "$pin_worktree_reason_copy_desc" "$pin_worktree_reason_phrase"
+line_has '^9\. ' "step 9 prunes with the Worktree command" '`workflow-worktree prune <owner>`'
+line_has '^9\. ' "step 9 removes with the Worktree command" '`workflow-worktree remove <owner> <absolute path>`'
 lacks "worktree removal retried sandbox-disabled only after the denial" 'retry that one command with the sandbox disabled'
 hasc "the sweep covers harness and hand-rolled worktrees" 'whose branch is `worktree-agent-*` or whose path is under `<owner>/.worktrees/`'
 hasc "the sweep is keyed on the branch being merged into the integration branch" 'merged into `<branch>`'
@@ -2680,8 +2684,7 @@ hasc "a branch update that delivers runs the owed runs" 'A branch update that de
 hasc "the branch update's last step goes through the owed runs" 'Go to step 5'"'"'s **Owed runs** of'
 hasc "implement-task report has an owed: line" 'owed:    <task-id> <script>:<case> <branch> <tip SHA> <owed | pass | fail>'
 opening_has "the frontmatter names a standalone task" 'Implement one standalone task bead'
-hasc "implement-task cites the harness doc for when the sandbox need not be disabled" 'unless the harness doc'"'"'s Worktrees says it need not be'
-lacksf "$pin_worktree_reason_copy_desc" "$pin_worktree_reason_phrase"
+hasc "implement-task removes the landed task's worktree with the Worktree command (dev-god2)" '`workflow-worktree remove <owner> <worktree path>`, then `workflow-worktree prune <owner>`'
 hasc "report template's failed: line names a merge conflict" 'or merge conflict <PR URL>'
 # the three refusals, each one line that creates nothing
 hasc "the non-task refusal" '`<id> is of type <type>, not a task; /dev:implement-task takes a standalone task bead id.`'
@@ -2776,8 +2779,8 @@ hasc "a spawned run's task orchestrator brief orders the hand-rolled route" 'A s
 hasc "a spawned run's implementer worktree is hand-rolled inside the owner" 'is hand-rolled inside `<owner>`'
 hasc "a worktree an earlier typed or spawned invocation left outside the owner is missed by the probe" 'a worktree left outside `<owner>` by an earlier `/dev:implement-task`, typed in the repo or spawned with another owner worktree, is not found by that probe'
 hasc "a leftover on a worktree-agent branch is rebuilt from a claim entry" 'If it is on a `worktree-agent-<id>` branch, the probe'"'"'s next spawn is a claim entry and the earlier commits go unused'
-hasc "a leftover with the task branch checked out fails the hand-rolled add in the task orchestrator's step 2" 'if `task/<task-id>` is checked out there, the hand-rolled `worktree add` fails in the task orchestrator'"'"'s step 2, which reports `failed:`, and step 4 ends the run after its one retry'
-hasc "the caller clears a leftover by removing the worktree and keeping its branch, which the probe then finds" 'with `git worktree remove`, which keeps its branch, and the probe then finds that branch by its commits'"'"' `Bead:` trailer'
+hasc "a leftover with the task branch checked out fails the hand-rolled add in the task orchestrator's step 2" 'if `task/<task-id>` is checked out there, the hand-rolled `workflow-worktree add` fails in the task orchestrator'"'"'s step 2, which reports `failed:`, and step 4 ends the run after its one retry'
+hasc "the caller clears a leftover by removing the worktree and keeping its branch, which the probe then finds" 'with `workflow-worktree remove`, which keeps its branch, and the probe then finds that branch by its commits'"'"' `Bead:` trailer'
 hasc "a spawned merge guard that cannot decide ends the run" 'ends instead with `failed: <task-id> merge state unknown (<pr: value>): say whether it merged, then re-run`'
 hasc "a spawned run's merge-state-unknown is no case for the same brief" 'A `merge state unknown` line is the exception, answered as step 1 says'
 hasc "a spawned run is already on the task branch, so step 2 only writes the note" 'so neither switch runs and only the `branch:` note is written'
@@ -2806,7 +2809,7 @@ sec_has "$update_heading" "three fix-ups at most" 'Three fix-ups at most, red or
 sec_has "$update_heading" "the stray-commit range is the one the Delivery section picks" "the range the Delivery section's stray-commit check picks"
 hasc "the delivery's stray-commit range is the one the Delivery section picks" "\`<range>\` being the one that check picks for a standalone task's branch"
 hasc "the Cut-off probe passes over an unfinished update, whose commits the Land script reads as stray" 'A branch holding default-branch commits `<branch>` lacks does not count as a hit'
-sec_has "$update_heading" "the merge reuses a worktree an earlier run left" 'a worktree registered there already is reused'
+sec_has "$update_heading" "the merge reuses a worktree an earlier run left" '`workflow-worktree add <owner> task <task-slug> <branch>`, which reuses a worktree'
 sec_before "$update_heading" "a cut-off merge's files are staged before the stash, which git refuses over unmerged paths" '`git -C <worktree path> add -A`' '`git -C <worktree path> stash push -m "<task-id> cut-off merge"`'
 sec_before "$update_heading" "a cut-off merge is stashed before it is forgotten, or a cut-off between the two leaves edits no rerun clears" '`git -C <worktree path> stash push -m "<task-id> cut-off merge"`' '`git -C <worktree path> merge --quit`'
 hasc "the report names each stash a cut-off merge left" 'holding `<task-id> cut-off merge` goes on a `stash:` line'
@@ -3454,8 +3457,6 @@ fi
 
 # ---- 20. `/implement-backlog`: refusals, skipped: lines, plan, confirmation (dev-o703.1.5) and run ----
 if doc 20 "/implement-backlog" "$skills/implement-backlog/SKILL.md"; then
-hasc "implement-backlog cites the harness doc for when the sandbox need not be disabled" 'unless the harness doc'"'"'s Worktrees says it need not be'
-lacksf "$pin_worktree_reason_copy_desc" "$pin_worktree_reason_phrase"
 # the backlog session carries out owed runs itself and notes the assert (dev-hscs); a run it
 # leaves unsettled goes to the typed /dev:implement-task, not to a rerun
 hasc "the backlog session carries out the owed runs before its report" 'Before the report, carry out the owed runs. This session is the top-level session, so it'
@@ -3514,8 +3515,9 @@ hasc "the backlog settles its resumes by the Cut-off agents rule" "the harness d
 hasc "the backlog cites the Cut-off agents rule for a session with no ListAgents" 'In a session with no `ListAgents`, the harness doc'"'"'s Cut-off'
 hasc "the backlog's cite covers its Cut off step too" 'that case governs this substep and **Cut off** below.'
 hasc "the owner worktree has one path per task" '`<owner>/.worktrees/backlog-<id>`'
-hasc "an existing task branch is checked out as it is" '`git -C <owner> worktree add <owner>/.worktrees/backlog-<id> feat/<id>`'
-hasc "a task branch only on origin is checked out with no tracking" '`git -C <owner> worktree add --no-track -b feat/<id> <path> origin/feat/<id>`'
+hasc "the owner worktree is made with the Worktree command (dev-god2)" '`workflow-worktree add <owner> backlog <id> <start>`'
+hasc "an existing task branch is checked out as it is" '`feat/<id>` as it is.'
+hasc "a task branch only on origin is what a missing local one is made from" '`origin/feat/<id>` when `origin` has it'
 hasc "the stray worktree's removal is among the session's own changes" 'removes a worktree an earlier run of the task left elsewhere'
 hasc "the plan says when confirming it starts nothing" 'confirming the plan will start nothing'
 hasc "a cut-off agent is told from a running one" 'A cut-off agent stays listed as running'
@@ -3535,7 +3537,7 @@ hasc "a failure stops no other task" 'A failure stops nothing else'
 hasc "a delivered task's worktree is removed only when clean" 'removed when it is clean, and its branch is kept'
 hasc "a failed task's worktree stays" 'After a failure or a cut-off the owner worktree stays'
 hasc "a failed task's worktree is reported" 'goes on a `worktrees:` line'
-hasc "a worktree git refuses to remove is reported" 'a worktree git refused to remove goes on a'
+hasc "a worktree the command does not remove is reported" 'a worktree it did not remove goes on a'
 hasc "the resume ids have an order" 'in the order of the plan'"'"'s `tasks:`'
 hasc "the backlog never waits for a merge" 'It never waits for a merge'
 hasc "the report names a delivered PR" 'PR: <id> <PR url>'

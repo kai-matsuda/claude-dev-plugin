@@ -29,6 +29,26 @@ pasted from this version, and a join that cannot run warns on stderr and commits
 A commit made outside Claude Code's Bash tool is not checked, because `commit-trailers` is on
 `PATH` only in that tool and only while the plugin is enabled.
 
+Amended 2027-01-02 (dev-god2): `bin/` holds a third script, `workflow-worktree`, which
+makes, removes and prunes the workflow's worktrees. The sandbox denies writes under the git
+common directory's `worktrees/`, so the skills told agents to run git's own commands with
+the sandbox disabled, one prompt or classifier call each. Exempting `git worktree` itself
+was rejected: it checks files out to any path and runs the repo's hooks, filters and config
+commands outside the sandbox. So was sandbox write access to `.git/worktrees`, with which a
+sandboxed agent could point a later git call at a config of its own. The script is safe by
+what it refuses, and it runs git on a private common directory in the home directory, with a
+config it writes itself, so no command the repo's config names runs. Git also writes only
+there: an index or ref write by path in the repo follows a symlink planted by an agent,
+so the script makes the branch, the entry and its index itself, by bare name in directories
+it has entered and checked. The paths it writes come from the private index, where git has
+checked them, and it checks them again itself, since an agent can swap a tree's objects
+between two reads. Git still reads the repo's refs and objects by path, so a redirected git
+directory can get another repo's files read, not written. Its guarantees hold
+while sandboxed commands cannot write the home directory or the script; under
+`claude --plugin-dir .` they can write the script, and the setup docs say to leave its
+entries out there. It has three subcommands because all three share the same checks on the
+owner repo; the landing and check scripts stay separate.
+
 The orchestrators' plumbing was prose: each skill spelled out the git commands an agent
 types, and the lint pinned their wording. A pin proves a phrase is there, not that the
 commands work, and a step two skills share was written out in each. The landing's
