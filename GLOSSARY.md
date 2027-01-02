@@ -540,9 +540,9 @@ orchestrator or, for the backlog orchestrator, a cut-off agent running
 was cut off is owned by no one else and stays listed as running however quiet it is. A
 session with no `ListAgents` cannot sweep, so in the invocation where the error arrives it
 resumes no cut-off agent and spawns nothing for that agent's unit, which it reports
-`failed:`; a later typed invocation spawns a fresh agent for a unit whose error arrived in
-an earlier invocation, reported `failed:` or not. An agent with no notification counts as
-running there, and nothing is spawned in its place.
+`failed:`; a later typed invocation spawns a fresh agent for a unit whose last agent's error
+arrived in an earlier invocation, reported `failed:` or not. An agent with no notification
+counts as running there, and nothing is spawned in its place.
 _Avoid_: cleanup, kill, orphan reaping
 
 **Idle rule**:

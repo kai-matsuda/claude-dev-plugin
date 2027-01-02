@@ -1841,14 +1841,15 @@ para_has "$head_cut_off_agents" "the resume line of a standalone task" '`resume:
 para_has "$head_cut_off_agents" "a resume line refused for want of the agent spawns afresh" 'A send refused because no such agent exists means'
 para_has "$head_cut_off_agents" "a gone agent's story or task is spawned afresh" 'the agent is gone, and its story or standalone task is spawned afresh'
 para_has "$head_cut_off_agents" "any other send error spawns nothing" 'does not show that, so nothing is spawned for the story or task'
-# a session with no ListAgents cannot sweep, so it resumes nothing and spawns nothing (dev-9z96)
+# a session with no ListAgents cannot sweep, so in the invocation a cut-off agent's error
+# arrives in, it does not resume that agent and spawns nothing for its unit (dev-9z96)
 para_has "$head_cut_off_agents" "a session with no ListAgents is covered" 'A session with no `ListAgents` tool'
 para_has "$head_cut_off_agents" "with no ListAgents no stop sweep is possible" 'stop sweep is possible, and resuming the agent could put two agents on one task'
 para_has "$head_cut_off_agents" "with no ListAgents a cut-off agent is not resumed" 'not resumed and nothing is spawned for that agent'"'"'s unit in this invocation'
 para_has "$head_cut_off_agents" "with no ListAgents the unit is reported failed with the error" 'reported `failed:` with the error as the reason'
 # a command typed again, in this session or a new one, must not read the old error as a new cut-off
-para_has "$head_cut_off_agents" "with no ListAgents a later typed invocation spawns a fresh agent" 'session or a new one, spawns a fresh agent for a unit whose error arrived in an earlier'
-para_has "$head_cut_off_agents" "with no ListAgents the later invocation spawns whether or not the earlier one reported" 'invocation, whether or not that invocation reported it `failed:`'
+para_has "$head_cut_off_agents" "with no ListAgents a later typed invocation spawns a fresh agent for the unit whose last agent errored earlier" 'session or a new one, spawns a fresh agent for a unit whose last agent'"'"'s error arrived in'
+para_has "$head_cut_off_agents" "with no ListAgents the later invocation spawns whether or not the earlier one reported" 'an earlier invocation, whether or not that invocation reported it `failed:`'
 para_has "$head_cut_off_agents" "with no ListAgents the old error is not a new cut-off" 'the session'"'"'s context does not make it cut off again'
 para_has "$head_cut_off_agents" "with no ListAgents the case covers only the agents a top-level orchestrator resumes" 'would resume; a cut-off epic reviewer'
 para_has "$head_cut_off_agents" "with no ListAgents a cut-off epic reviewer is respawned without the sweep" 'is respawned there without the stop sweep'
