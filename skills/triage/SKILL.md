@@ -116,3 +116,4 @@ Then what to type next: `/dev:implement-task <id>` in the owner repo, or
 It refuses at a workspace root; there, type `/dev:implement-task <id>` once per task.
 It plans every `ready-for-agent` standalone task that `bd ready` lists there,
 from one confirmed plan. `ready-for-human` tasks do not count toward the two.
+It also plans a delivered task whose open PR conflicts.

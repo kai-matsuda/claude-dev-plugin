@@ -406,7 +406,9 @@ with no assert record, so no blocking finding (dev-hscs).
   `/dev:implement-task <task-id>`, whose finished-task path reads it with the PR open or
   merged and with no forge, and runs it at the branch's tip then, so a fix settles a
   `fail` with a later `pass` while the PR is open (with no forge, while the branch
-  exists). A bare `/dev:implement-backlog` rerun does not: it skips a closed task.
+  exists). A bare
+  `/dev:implement-backlog` rerun does not: it skips a closed task, except one
+  whose open PR conflicts, which it plans as a branch update.
 
 **Review verdict.** Every reviewer, at every tier, tags every finding **blocking** or **minor** and ends its report on one verdict line. A
 finding is blocking when an acceptance criterion is unmet, a behaviour is wrong, a test is

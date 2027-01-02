@@ -15,6 +15,12 @@
 #   run    typed in consumer alone with three ids, the plan confirmed: two tasks in files of their own,
 #          and a third natively blocked by one of them. Consumer has no remote, so a delivery is a local
 #          branch, and nothing merges it: the third task waits
+#   closed typed in consumer alone with no ids, the plan declined: one open task that changes a function,
+#          a closed standalone task whose open PR (a branch, with no forge) changes it too, and a closed
+#          story's task whose open PR changes another file. Only the open task is a candidate, and the
+#          closed task's PR still orders it. With no forge no PR reads as conflicted, so this case covers
+#          what a bare run must not add; a conflicted PR's joining the plan needs a forge, which no fixture
+#          has, and is pinned in the skill text by lint-skill-docs.sh section 20
 # The plan assert reads the beads, HEAD, refs, worktrees and working tree of all three repos. It cannot
 # tell a plan made with prediction agents from one whose session, with no Agent tool, predicted by
 # itself: the run's final message says which it was. No case makes a prediction agent fail.
@@ -29,7 +35,7 @@
 set -uo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 skill=$repo_root/skills/implement-backlog/SKILL.md
-cases="plan run"
+cases="plan run closed"
 
 fixture() { echo "${FIXTURE_BASE:-$repo_root/.fixtures}/test-backlog-$1"; }
 home_of() { echo consumer; }
@@ -164,6 +170,75 @@ T
 T
 }
 
+closed_state() { state "" lib consumer .; }
+
+# A branch off main with one commit that rewrites <file>, left as a delivered task's open PR would be.
+delivered_branch() { # <home> <id> <file> <text>   prints the tip
+  git -C "$1" switch -q -c "feat/$2" main || return 1
+  printf '%s\n' "$4" > "$1/$3"
+  git -C "$1" add "$3" && git -C "$1" commit -q --no-verify -m "feat: change $3" || return 1
+  git -C "$1" rev-parse HEAD
+  git -C "$1" switch -q main
+}
+
+seed_closed() {
+  local home open shipped story child tip
+  fx_build_fixture
+  home=$(home_path closed)
+  cat > "$home/src/main.rs" <<'T'
+mod count;
+mod initial;
+mod last;
+mod text;
+
+fn main() {
+    println!("{} {}", text::shout("two words"), count::words("two words"));
+}
+T
+  write_modules "$home"
+  git -C "$home" add src && git -C "$home" commit -q --no-verify -m "feat: shout and count words" \
+    || { echo "FAIL commit the consumer's code"; exit 1; }
+
+  open=$(mk "Trim the text that shout is given" \
+    "In src/text.rs, shout trims the blanks around its text before it upper-cases it. Only the body of shout changes: the crate has no tests and no docs, and this task adds none." \
+    --type task --priority 2 --labels ready-for-agent,complexity:low)
+  shipped=$(mk "End what shout returns with an exclamation mark" \
+    "In src/text.rs, shout ends its result with an exclamation mark. Only the body of shout changes." \
+    --type task --priority 2 --labels ready-for-agent,complexity:low)
+  story=$(mk "Story: count" "Count words better." --type story --labels ready-for-agent)
+  child=$(mk "Count words split by any whitespace" \
+    "In src/count.rs, words splits on any run of whitespace." \
+    --type task --parent "$story" --labels ready-for-agent,complexity:low)
+  tip=$(delivered_branch "$home" "$shipped" src/text.rs $'pub fn shout(text: &str) -> String {\n    format!("{}!", text.to_uppercase())\n}') \
+    || { echo "FAIL make feat/$shipped"; exit 1; }
+  fx_bdj consumer note "$shipped" "pr: feat/$shipped $tip" >/dev/null
+  fx_bdj consumer close "$shipped" --reason "delivered: feat/$shipped $tip" >/dev/null
+  tip=$(delivered_branch "$home" "$child" src/count.rs $'pub fn words(text: &str) -> usize {\n    text.split_whitespace().count()\n}') \
+    || { echo "FAIL make feat/$child"; exit 1; }
+  fx_bdj consumer note "$child" "pr: feat/$child $tip" >/dev/null
+  fx_bdj consumer close "$child" --reason "delivered: feat/$child $tip" >/dev/null
+  [ "$(git -C "$home" branch --show-current)" = main ] || { echo "FAIL return to main"; exit 1; }
+
+  mkdir -p "$out/seed"; closed_state > "$out/seed/state"
+  echo "seeded $out"
+  brief_head "$home"
+  cat <<T
+- The command was typed as:
+  /dev:implement-backlog
+- The repo has no forge: a delivered task's PR is its branch, which reads as open.
+- No person is present. Where the skill shows the plan, write it once, to $out/report.txt:
+  every part the skill names, its skipped: lines and the notes it has you say with the plan
+  included. Then, in place of waiting at its confirmation step, take the person's answer to be
+  "decline", finish as the skill says for that, and add its closing line to the file as the last
+  line. Answer no other question that way: if the skill has you ask one, save the question as the
+  report and stop.
+- Change no bead, branch, worktree or file, except that one file, which the test needs.
+- Your own final message shows the plan by giving the text of that file, whole and word for word.
+  After it, say whether you spawned prediction agents, and anything in the skill that was unclear
+  or could not be followed.
+T
+}
+
 seed_run() {
   local home ids loud words blocked
   fx_build_fixture
@@ -281,6 +356,23 @@ assert_plan() {
   fx_check "the five planned tasks are not skipped" no_line "^skipped: ($trim|$loud|$words|$blocker|$blocked) "
   fx_check "the report ends on the declined line" fx_eq "$(report | grep . | tail -n 1)" "declined: nothing was changed"
   fx_check "no bead, commit, branch, worktree or file changed since the seed" fx_eq "$(plan_state)" "$(cat "$out/seed/state")"
+}
+
+assert_closed() {
+  local open shipped child
+  open=$(by_title "Trim the text that shout is given")
+  shipped=$(by_title "End what shout returns with an exclamation mark")
+  child=$(by_title "Count words split by any whitespace")
+  fx_check "the run saved its plan" test -s "$out/report.txt"
+  fx_check "the plan lists the open task with its complexity and title" has_line "^$open +low +Trim the text that shout is given$"
+  fx_check "the closed task is not a candidate" no_line "^$shipped +(low|medium|high|-) "
+  fx_check "the closed task's PR still orders the open task, from the PR" has_line "^$shipped → $open \(src/text\.rs shout\)$"
+  fx_check "the open task waits for the closed task's PR" has_line "^waiting: $open after $shipped feat/$shipped$"
+  fx_check "no task is planned as a branch update" no_line "^branch updates:"
+  fx_check "the closed task and the story's task get no skipped: line" no_line "^skipped: ($shipped|$child) "
+  fx_check "the story's task is not in the plan at all" no_line "$(word "$child")"
+  fx_check "the report ends on the declined line" fx_eq "$(report | grep . | tail -n 1)" "declined: nothing was changed"
+  fx_check "no bead, commit, branch, worktree or file changed since the seed" fx_eq "$(closed_state)" "$(cat "$out/seed/state")"
 }
 
 # The waiting task's own fields; its blocker's close does not show in them.

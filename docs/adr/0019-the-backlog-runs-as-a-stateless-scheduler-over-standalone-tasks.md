@@ -71,4 +71,4 @@ computes a task graph, shows it as a plan, and once the person confirms it start
   an assert record under `.tmp/checks/` and writes an `assert` note on a task bead, an
   exception to its otherwise read-only role that settles the run and leaves no commit. A run
   left unsettled is carried out by the typed `/dev:implement-task <task-id>`, since a bare
-  rerun skips a closed task.
+  rerun skips a closed task unless its open PR conflicts.

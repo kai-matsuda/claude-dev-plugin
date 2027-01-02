@@ -924,7 +924,8 @@ hasc "the one-line overview lists the backlog command, a PR for each that delive
 line_has '^[|] 4c [|]' "4c names implement-backlog" '`/dev:implement-backlog [<task-id> …]`'
 line_has '^[|] 4c [|]' "4c: several standalone tasks at once, in place of one implement-task per task" 'For several standalone tasks of one repo at once, in place of typing `/dev:implement-task` once per task'
 line_has '^[|] 4c [|]' "4c: only a confirmation starts anything" 'Only a confirmation starts anything: an edit recomputes the plan and asks again, and a decline ends the run with nothing changed'
-line_has '^[|] 4c [|]' "4c: a conflicted open PR is planned as a branch update only when its id is given" 'a task that is claimed or already delivered is planned only when its id is given: to bring a conflicted open PR up to date, give that task'"'"'s id, as `/dev:implement-backlog <task-id>` (planned as a branch update), or type `/dev:implement-task <task-id>`'
+line_has '^[|] 4c [|]' "4c: bare, a delivered task whose open PR conflicts is planned as a branch update, a claimed one only when its id is given" 'each delivered standalone task whose open PR has come to conflict with the default branch, as a branch update; a task that is claimed is planned only when its id is given, as `/dev:implement-backlog <task-id>`, or type `/dev:implement-task <task-id>`'
+line_has '^[|] 4c [|]' "4c: a task whose PR conflicted after a merge is planned as a branch update with no id typed" 'is planned as a branch update on the same PR, with no id typed.'
 line_has '^[|] 4c [|]' "4c: a started task that delivers has a PR, with no forge the PR: line names the branch and its tip" 'for each started task that delivers, as 4b (with no forge, the `PR:` line of the report names the branch and its tip instead)'
 line_has '^[|] 4c [|]' "4c: a split task has no PR, a failed one no PR: line, and a red or conflicted PR stays open" 'a split task has none, and a failed task has no `PR:` line in the report, though a PR whose checks went red or that conflicted stays open'
 line_has '^[|] 4b [|]' "4b: the delivered branch is feat/<task-id>" 'lands its reviewed branch on `feat/<task-id>`'
@@ -1408,7 +1409,7 @@ hasc "an owed run runs at the delivered branch's tip as it stands" 'The run is a
 hasc "an owed run is always in the detached owed-<task-id> worktree, never the owner checkout" 'The run is always in a worktree detached at that tip, in every session and never in the'
 hasc "a leftover owed worktree is removed first and shared by the task's cases" 'One already there, a cut-off run'"'"'s, is removed first; the task'"'"'s owed cases share it'
 hasc "a standalone task's unsettled owed run is carried out by a typed implement-task" 'A standalone task'"'"'s run left `owed` or `fail` is carried out by the typed'
-hasc "a bare backlog rerun does not carry out an owed run" '`/dev:implement-backlog` rerun does not: it skips a closed task'
+hasc "a bare backlog rerun does not carry out an owed run" '`/dev:implement-backlog` rerun does not: it skips a closed task, except one'
 hasc "an owed run keeps its assert output" '`<owner>/.tmp/checks/<tree>/assert-<script>-<case>`, notes'
 hasc "an owed run is the exception to ADR 0010 and ADR 0019" "to the epic-level stages' beads-only rule (ADR 0010) and to the backlog session's"
 hasc "a failed owed run is a failed: line" 'A `fail` is also a `failed:` line, `failed: <task-id> owed <script>:<case>: assert'
@@ -1992,6 +1993,7 @@ hasc "/triage hands a standalone task to implement-task" "$pin_implement_task_id
 hasc "/triage names implement-backlog for two or more ready-for-agent tasks routed to one repo" '`ready-for-agent` tasks to the same repo, type `/dev:implement-backlog` in that repo'
 hasc "/triage says implement-backlog refuses at a workspace root, and names the one-task fallback there" 'It refuses at a workspace root; there, type `/dev:implement-task <id>` once per task.'
 hasc "/triage says implement-backlog plans every ready standalone task bd ready lists there" 'It plans every `ready-for-agent` standalone task that `bd ready` lists there,'
+hasc "/triage says implement-backlog also plans a delivered task whose open PR conflicts" 'It also plans a delivered task whose open PR conflicts.'
 hasc "/triage says the plan is one confirmed plan, and ready-for-human tasks do not count toward the two" 'from one confirmed plan. `ready-for-human` tasks do not count toward the two.'
 hasc "/triage keeps the bd -C ready frontier pointer with implement-task" '`bd -C <repo> ready` to see that repo'"'"'s frontier.'
 # the bead it routes is a task, and its body follows the issue template /dev:story-to-tasks
@@ -3461,7 +3463,7 @@ hasc "the backlog session carries out the unsettled owed runs of earlier invocat
 hasc "the backlog no-bead-write rule excepts the owed run" 'runs of step 7, whose worktree and `assert` note are the exception (the orchestration'
 hasc "the backlog report has an owed: line" 'owed: <id> <script>:<case> <branch> <tip SHA> <owed | pass | fail>'
 hasc "a failed or unsettled owed run stalls the backlog invocation" 'or an owed run it carried out failed or stayed `owed`,'
-hasc "the backlog names the typed implement-task for an unsettled owed run" 'task: the person types `/dev:implement-task <id>` for it (the orchestration doc'"'"'s Owed'
+hasc "the backlog names the typed implement-task for an unsettled owed run" 'the person types `/dev:implement-task <id>` for it'
 hasc "only a person starts the backlog" "$pin_frontmatter_disable_model_invocation"
 hasc "the backlog takes the session mode from the one test" "$pin_cite_one_test"
 hasc "the backlog refuses a workspace session" '`refused: <home> is a workspace; type /dev:implement-backlog in the repo you want`'
@@ -3469,6 +3471,11 @@ hasc "the backlog cites the \"Has a database\" rule" "$pin_cite_has_a_database_r
 hasc "the backlog refuses a repo with no database" '`refused: <owner> has no beads database; run /dev:setup-repo first`'
 hasc "the backlog recommends one main orchestrator" 'Recommend one main orchestrator at a time per repo per machine'
 hasc "the backlog takes no lock" 'No lock is taken'
+hasc "bare, a delivered task with a conflicted open PR joins the candidates, as the Open PRs step says" 'given. A delivered task whose open PR has come to conflict joins them without its id, as'
+hasc "bare, the Open PRs list adds a closed standalone task whose PR is conflicted as a branch update" 'and whose PR state is `conflicted`, is a candidate, planned as a'
+hasc "bare, a closed task whose PR is open is no candidate but still orders the others" 'A closed task whose PR is `open` is no candidate'
+hasc "bare, a story's task and a PR with no task bead are never added" 'a story'"'"'s task, a bead that is not `closed`'
+hasc "with ids, the candidates are those ids alone" 'the candidates are those ids alone, as above.'
 hasc "an unknown id is skipped" '`skipped: <id> no such bead in <owner>`'
 hasc "an id that is no task is skipped" '`skipped: <id> is of type <type>, not a task`'
 hasc "a story's task is skipped" '`skipped: <id> belongs to story <story-id>;'
