@@ -12,12 +12,15 @@
 # Not tested:
 # - "belongs to another user": a directory owned by someone else takes a chown, so root.
 # - Of the perl that writes and deletes files: "cannot open a directory", "<name> was swapped" for a
-#   directory entered by name, and the errors of entering one, of reading an entry's type, in a
-#   delete of going back up, and of making a file in the entry it just made. It meets them only if a directory changes between two of its own
-#   system calls. Swaps between two programs are tested.
+#   directory entered by name, and the errors of entering one, of reading an entry's type, of going
+#   back to a directory in a delete or to the new worktree once its entry is made, and of making a
+#   file in the entry it just made. It meets them only if a directory changes between two of its own
+#   system calls. So do a worktree swapped while its entry is made, and a branch made by another
+#   program while this one puts its own in place. Swaps between two programs are tested.
 # - There too, a file it cannot delete in a directory it owns: that takes an immutable flag, which on
 #   Linux (chattr +i) takes root, so no portable test exists; a write or a close that fails, which
 #   takes a full or failing disk; and a git that cannot be started.
+# - A prune that deletes the entry of an add running at the same moment.
 # - cd / failing at the start.
 # The sandbox these tests run in denies writes in a directory named .git and in the home directory, so
 # all but the last check run a copy of the script with its two settings for those replaced: the
@@ -163,6 +166,13 @@ echo refs/heads/task/dev-e10 > "$r/.gd/worktrees/rebasing/rebase-merge/head-name
 run add "$r" task dev-e10 main;      says "a branch being rebased in another worktree" 1 "error: *already used by worktree at '$scratch/rebasing'"
 run add "$r" owed dev-e11 "$base"; rm -rf "$r/.worktrees/owed-dev-e11"
 run add "$r" owed dev-e11 "$base";   says "a path whose worktree was deleted by hand" 1 "error: $r/.worktrees/owed-dev-e11 has no .git but is still registered; prune drops an unlocked entry"
+echo "on a disk" > "$r/.gd/worktrees/owed-dev-e11/locked"
+run add "$r" owed dev-e11 "$base";   says "one that is locked too" 1 "error: $r/.worktrees/owed-dev-e11 has no .git but is still registered, and its entry is locked: on a disk; prune keeps a locked entry"
+: > "$r/.gd/worktrees/owed-dev-e11/locked"
+run add "$r" owed dev-e11 "$base";   says "and locked with no reason" 1 "error: $r/.worktrees/owed-dev-e11 has no .git but is still registered, and its entry is locked; prune keeps a locked entry"
+git -C "$r" checkout -q -b task/dev-e12
+run add "$owner2" task dev-e12 main; says "a branch the main checkout is on, which the message names" 1 "error: *already used by worktree at '$r'"
+git -C "$r" checkout -q main
 run add "$r" agent ../x -;           says "an agent id with .." 2 "refused: not a bead id: ../x"
 first=$r; new_owner; other=$r; r=$first
 git -C "$other" worktree add -q "$r/.worktrees/dev-e8" -b task/dev-e8
@@ -185,9 +195,9 @@ new_owner; git -C "$r" branch task; git -C "$r" pack-refs --all; rmdir "$r/.gd/r
 run add "$r" task dev-e5 main;       says "a packed branch named as the directory of the new one" 1 "error: cannot make branch task/dev-e5: the branch task exists"
 new_owner; mkdir -p "$r/.gd/refs/heads/task/dev-e5" "$r/.gd/refs/heads/task/dev-e6/sub"
 run add "$r" task dev-e5 main;       says "but not an empty directory left in the branch's place" 0 "made *"
-run add "$r" task dev-e6 main;       says "one that is not empty" 1 "error: cannot make branch task/dev-e6: dev-e6: it exists"
+run add "$r" task dev-e6 main;       says "one that is not empty" 1 "error: cannot make branch task/dev-e6: dev-e6: File exists"
 echo junk > "$r/.gd/refs/heads/task/dev-e7"
-run add "$r" task dev-e7 main;       says "a branch file that names no commit" 1 "*error: cannot make branch task/dev-e7: dev-e7: it exists"
+run add "$r" task dev-e7 main;       says "a branch file that names no commit" 1 "*error: cannot make branch task/dev-e7: dev-e7: File exists"
 fx_check "and its lock is not left" fx_eq "$(find "$r/.gd/refs" -name '*.lock')" ""
 
 echo "== a half-made worktree"
@@ -505,6 +515,10 @@ says "drops an entry with no gitdir file and one whose relative .git is gone" 0 
 fx_check "keeps the rest" fx_eq "$(ls "$e" | tr '\n' ' ')" "dangling link locked-link odd-gitdir "
 
 echo "== a failure or a swap while it runs"
+half_made() { # <id>: a registered worktree that the next add finishes
+  run add "$r" task "$1" main; w=$r/.worktrees/$1 e=$r/.gd/worktrees/$1
+  echo 'workflow-worktree: files not written yet' > "$e/locked"
+}
 new_owner; w=$r/.worktrees/dev-k1
 on_git '*core.excludesFile*' 'exit 1'
 spied prune "$r"; says "its own config cannot be written" 1 "error: cannot write $home/.workflow-worktree.*/config"
@@ -592,16 +606,19 @@ chmod 700 "$r/.gd/refs/heads"; mkdir "$r/.gd/worktrees"; chmod 500 "$r/.gd/workt
 run add "$r" task dev-m6 main; says "an entry that cannot be made" 1 "error: cannot make $r/.worktrees/dev-m6: dev-m6: Permission denied"
 chmod 700 "$r/.gd/worktrees"
 run add "$r" task dev-m6 main; says "the same add then works" 0 "made $r/.worktrees/dev-m6"
+half_made dev-m7; rm -rf "$w"; chmod 500 "$r/.gd/worktrees"
+run add "$r" task dev-m7 main; says "an entry cut off early that cannot be dropped" 1 "error: dev-m7: Permission denied"
+chmod 700 "$r/.gd/worktrees"
+run add "$r" task dev-m7 main; says "the same add then makes the worktree" 0 "made $w"
+on_git '*show-ref*' 'mkdir -m 500 "$GIT_DIR/worktrees"'
+spied add "$r" task dev-m8 main; says "its private directory cannot take the other worktrees" 1 "*error: cannot prepare $home/.workflow-worktree.*"
+rm "$scratch/on-git"
 
 echo "== planted in the git directory to redirect a write"
 # prey: a directory outside the repo with one old file, which nothing below may change or add to
 prey() { new_owner; p=$scratch/prey$n; mkdir "$p"; echo prey > "$p/f"; touch -t 200101010000 "$p/f"; seen=$(state); }
 state() { ls -A "$p"; cat "$p/f"; perl -e 'print +(stat shift)[9]' "$p/f"; }
 untouched() { fx_check "$1: nothing outside is written" fx_eq "$(state)" "$seen"; }
-half_made() { # <id>: a registered worktree that the next add finishes
-  run add "$r" task "$1" main; w=$r/.worktrees/$1 e=$r/.gd/worktrees/$1
-  echo 'workflow-worktree: files not written yet' > "$e/locked"
-}
 
 prey; half_made dev-p1; rm "$e/index"; ln -s "$p/f" "$e/index"
 run add "$r" task dev-p1 main
@@ -677,9 +694,9 @@ spied add "$r" task dev-p6 main; says "the git directory swapped for another rep
 fx_check "which gets no ref and no entry" fx_eq "$(their_state)" "$seen"
 
 # git's own writes: each git call finds the repo's git directory read-only
-new_owner; mkdir "$r/.gd/worktrees"
+new_owner; run add "$r" task dev-p8 main
 on_git '*' "chmod -R a-w '$r/.gd'; /usr/bin/git \"\$@\"; rc=\$?; chmod -R u+w '$r/.gd'; exit \$rc"
-spied add "$r" task dev-p7 main; says "an add whose git calls cannot write in the git directory" 0 "made $r/.worktrees/dev-p7"
+spied add "$r" task dev-p7 main; says "an add whose git calls cannot write in the git directory, where another worktree is registered" 0 "made $r/.worktrees/dev-p7"
 fx_check "clean" clean "$r/.worktrees/dev-p7"
 touch "$r/.worktrees/dev-p7/a file"
 spied remove "$r" "$r/.worktrees/dev-p7"; says "and such a remove" 0 "removed $r/.worktrees/dev-p7"
