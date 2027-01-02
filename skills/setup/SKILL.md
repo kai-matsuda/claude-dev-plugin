@@ -117,9 +117,11 @@ the fix, not an unsandboxed rerun. The baseline exempts neither `git worktree` i
 checks files out to any path and runs the repo's hooks and filters, nor writes to
 `.git/worktrees`, with which a sandboxed command could redirect a later git call.
 The command is safe by what it refuses, listed in its header: any path or branch but the
-workflow's, any extra option, and an owner whose git directory it cannot trust. It obeys no
-git config of the repo, so no hook, filter or fsmonitor runs, and a file kept in Git LFS is
-left as its pointer. Its guarantees rest on the home directory staying closed to sandboxed
+workflow's, any extra option, and an owner whose git directory it cannot trust. It runs
+nothing the repo's git config names, so no hook, filter or fsmonitor runs, and a file kept
+in Git LFS is left as its pointer. From that config it takes, as data, only the repository
+extensions and four `core` booleans (`ignorecase`, `precomposeunicode`, `filemode` and
+`symlinks`). Its guarantees rest on the home directory staying closed to sandboxed
 writes: do not add `~` itself to `sandbox.filesystem.allowWrite`.
 A compound command carrying it is open in the same way as for `forge-wait`, and sooner: to a
 matcher that does not split, `workflow-worktree prune *` matches
@@ -136,7 +138,8 @@ such a session when they are merged. The rules name a command, not a file: there
 on `PATH` is the checkout's own, a sandboxed agent can rewrite the script, and its next call
 runs the rewritten one outside the sandbox with no prompt. An installed plugin's copy lies
 in `~/.claude/plugins`, which the sandbox keeps agents from writing. In a session without
-the pairs, the person runs the worktree command from a terminal or approves each call with
-the sandbox disabled.
+the pairs, the person runs the worktree command from a terminal, by its path under the
+plugin's `bin/` since a terminal's `PATH` does not hold the bare name, or approves each call
+with the sandbox disabled.
 
 Toolchain, registry and forge-CLI entries are the owner's own to add.

@@ -37,8 +37,8 @@
 # - Paths: a directory is entered, then compared with the one meant, and files are written and
 #   deleted by bare name inside it, so a symlink swapped in meanwhile is not followed. Two swaps
 #   during an add are not prevented, since git goes by path there:
-#   - of a directory above the new worktree, during git worktree add: it can leave an empty directory
-#     holding a .git file elsewhere, and the add then ends on an error.
+#   - of the new worktree's directory or one above it, during git worktree add: it can leave an
+#     empty directory holding a .git file elsewhere, and the add then ends on an error.
 #   - of the owner's .git, after the checks below: every git call resolves it again, so one
 #     swapped for a symlink to another repo's .git makes that repo be read and written in its place.
 #     That repo can be left with the new branch ref and a locked worktrees/ entry, and the add then
@@ -264,7 +264,10 @@ placed() { # <base>/<name> <head>
   return 1
 }
 filling='workflow-worktree: files not written yet'
-lock_of() { [ -e "$admin/locked" ] && { plain_file "$admin/locked" && first_line "$admin/locked"; return 0; }; }
+# registered <worktree>: whether it is a linked worktree of this repo; sets admin as admin_of does
+registered() { admin_of "$1" && [ "$(dirname "$admin")" = "$common/worktrees" ]; }
+locked() { [ -e "$1/locked" ] || [ -L "$1/locked" ]; }   # <admin dir>
+lock_of() { locked "$admin" && { plain_file "$admin/locked" && first_line "$admin/locked"; return 0; }; }
 # where a registered worktree's gitdir file says its .git is
 entry_target() { # <admin dir>
   local t; t=$(first_line "$1/gitdir")
@@ -289,7 +292,7 @@ fill() { # writes the files of $admin's HEAD into $path and releases the lock
   err=$(g worktree unlock "$path" 2>&1) || fail "$err"
 }
 add() { # <kind> <id> <start>
-  local kind=$1 id=$2 start=$3 base name branch want sha= err part dir
+  local kind=$1 id=$2 start=$3 base name branch new_branch want sha= err part dir
   place "$kind" "$id" || refuse "not a bead id: $id"
   case $kind in
     agent) [ "$start" = - ] || refuse "an agent worktree is only re-added on its branch: <start> must be -" ;;
@@ -305,7 +308,8 @@ add() { # <kind> <id> <start>
   path=$dir/$name
 
   # the commit: an existing branch's tip, else <start>'s
-  if [ -n "$branch" ] && sha=$(g rev-parse -q --verify "refs/heads/$branch^{commit}"); then start=
+  new_branch=$branch
+  if [ -n "$branch" ] && sha=$(g rev-parse -q --verify "refs/heads/$branch^{commit}"); then new_branch=
   elif [ "$start" = - ]; then refuse "no branch $branch"
   elif [[ $start =~ ^[0-9a-f]{$sha_len}$ ]]; then
     sha=$(g rev-parse -q --verify "$start^{commit}") || refuse "no commit $start"
@@ -318,7 +322,7 @@ add() { # <kind> <id> <start>
 
   [ ! -L "$path" ] || refuse "$path is a symlink"
   if [ -e "$path/.git" ]; then
-    admin_of "$path" && [ "$(dirname "$admin")" = "$common/worktrees" ] || refuse "$path is not a worktree of this repo"
+    registered "$path" || refuse "$path is not a worktree of this repo"
     [ "$(first_line "$admin/HEAD")" = "$want" ] || refuse "$path is on another branch: $(first_line "$admin/HEAD")"
     if [ "$(lock_of)" = "$filling" ]; then fill; echo "made $path"; exit 0; fi
     [ "$kind" != owed ] || refuse "$path exists; remove it first"
@@ -326,12 +330,12 @@ add() { # <kind> <id> <start>
   fi
 
   [ -d "$common/worktrees" ] || mkdir "$common/worktrees" || fail "cannot make $common/worktrees"
-  if [ -n "$branch" ] && [ -n "$start" ]; then
-    err=$(g update-ref "refs/heads/$branch" "$sha" "$(printf '%0*d' "$sha_len" 0)" 2>&1) || fail "$err"
+  if [ -n "$new_branch" ]; then
+    err=$(g update-ref "refs/heads/$new_branch" "$sha" "$(printf '%0*d' "$sha_len" 0)" 2>&1) || fail "$err"
   fi
   if [ -n "$branch" ]; then set -- -- "$path" "$branch"; else set -- --detach -- "$path" "$sha"; fi
   err=$(g worktree add --no-checkout --lock --reason "$filling" "$@" 2>&1) || fail "$err"
-  admin_of "$path" && [ "$(dirname "$admin")" = "$common/worktrees" ] && [ "$(first_line "$admin/HEAD")" = "$want" ] \
+  registered "$path" && [ "$(first_line "$admin/HEAD")" = "$want" ] \
     || fail "$path changed while it was made"
   fill
   echo "made $path"
@@ -339,7 +343,7 @@ add() { # <kind> <id> <start>
 
 # --- remove ------------------------------------------------------------------------------------------
 remove() { # <path>
-  local name parent head lock t d err
+  local name parent head lock t d out err
   absolute path "$1"
   name=$(basename "$1")
   parent=$(real "$(dirname "$1")") || refuse "no directory $1"
@@ -347,7 +351,7 @@ remove() { # <path>
   case $parent in "$top/.worktrees"|"$top/.claude/worktrees") ;; *) refuse "$path is not a workflow worktree of $top" ;; esac
   [ ! -L "$path" ] || refuse "$path is a symlink"
   [ -d "$path" ] || refuse "no directory $path; prune drops its entry"
-  admin_of "$path" && [ "$(dirname "$admin")" = "$common/worktrees" ] || refuse "$path is not a worktree of this repo"
+  registered "$path" || refuse "$path is not a worktree of this repo"
   head=$(first_line "$admin/HEAD")
   placed "${path#"$top/"}" "$head" || refuse "$path is not a workflow worktree: it is on ${head#ref: refs/heads/}"
   if lock=$(lock_of); then refuse "$path is locked${lock:+: $lock}"; fi
@@ -356,11 +360,11 @@ remove() { # <path>
     t=$(entry_target "$d"); t=$(real "$(dirname "$t")") || continue
     case $t in "$path"/*) refuse "$path holds the worktree $t" ;; esac
   done
-  err=$(env_git "$admin" ls-files -s 2>&1) || fail "$err"
-  if [ -d "$admin/modules" ] || grep -q '^160000 ' <(printf '%s\n' "$err"); then refuse "$path holds a submodule"; fi
+  out=$(env_git "$admin" ls-files -s 2>&1) || fail "$out"
+  if [ -d "$admin/modules" ] || grep -q '^160000 ' <(printf '%s\n' "$out"); then refuse "$path holds a submodule"; fi
   # a submodule's status would obey that submodule's config, so none is asked for
-  err=$(in_worktree "$path" status --porcelain --untracked-files=normal --ignore-submodules=all 2>&1) || fail "$err"
-  [ -z "$err" ] || refuse "$path has uncommitted changes: $err"
+  out=$(in_worktree "$path" status --porcelain --untracked-files=normal --ignore-submodules=all 2>&1) || fail "$out"
+  [ -z "$out" ] || refuse "$path has uncommitted changes: $out"
   err=$(files wipe "$parent" "$name" 2>&1) || fail "$path is partly removed: $err"
   err=$(files wipe "$common/worktrees" "$(basename "$admin")" 2>&1) || fail "$err"
   echo "removed $path"
@@ -371,7 +375,7 @@ prune() {
   local d t err
   for d in "$common"/worktrees/*/; do
     d=${d%/}
-    plain_dir "$d" && [ ! -e "$d/locked" ] && [ ! -L "$d/locked" ] || continue
+    plain_dir "$d" && ! locked "$d" || continue
     if [ -e "$d/gitdir" ] || [ -L "$d/gitdir" ]; then
       plain_file "$d/gitdir" || continue
       t=$(entry_target "$d")

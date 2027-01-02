@@ -201,13 +201,14 @@ worktree commands (dev-god2):
   `<owner>/.worktrees/owed-<id>` detached at the full SHA `<start>`. A branch that exists is
   checked out as it is. A missing one is made from `<start>`, a local branch, a
   remote-tracking branch such as `origin/main` or a full SHA, with no upstream. With `-` as
-  `<start>` a missing branch is refused, not made; the kind `agent` takes no other `<start>`.
+  `<start>` a missing branch is refused, not made; the kind `agent` takes no other
+  `<start>`.
 - `workflow-worktree remove <owner> <path>` prints `removed <path>` and keeps the branch.
   `<owner>` is the checkout whose `.worktrees/` or `.claude/worktrees/` holds the path. It
   refuses a worktree with uncommitted changes, a locked one, one that holds another worktree
   or a submodule, and one whose path and branch are not the workflow's.
-- `workflow-worktree prune <owner>` drops the unlocked entries whose worktree's `.git` file
-  no longer exists, as when its directory was deleted.
+- `workflow-worktree prune <owner>` drops the unlocked entries that have no `gitdir` file
+  or whose worktree's `.git` file no longer exists, as when its directory was deleted.
 
 Exit 1 with `error: <text>` is a failure of git or the file system, exit 2 with
 `refused: <reason>` a refusal; both are real, so the line is reported and the call is not

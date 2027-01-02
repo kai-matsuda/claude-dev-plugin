@@ -12,8 +12,9 @@
 #   directory entered by name, and the errors of entering one, of reading an entry's type and, in a
 #   delete, of going back up. It meets them only if a directory changes between two of its own
 #   system calls. Swaps between two programs are tested.
-# - There too, a file it cannot delete in a directory it owns, which takes an immutable flag; a write
-#   or a close that fails, which takes a full or failing disk; and a git that cannot be started.
+# - There too, a file it cannot delete in a directory it owns: that takes an immutable flag, which on
+#   Linux (chattr +i) takes root, so no portable test exists; a write or a close that fails, which
+#   takes a full or failing disk; and a git that cannot be started.
 # - cd / failing at the start.
 # The sandbox these tests run in denies writes in a directory named .git and in the home directory, so
 # all but the last check run a copy of the script with its two settings for those replaced: the
@@ -127,7 +128,7 @@ run add "$r" task dev-e1 nothing;  says "an unknown start" 2 "refused: no branch
 fx_check "and no branch is made" no git -C "$r" rev-parse -q --verify refs/heads/task/dev-e1
 run add "$r" task dev-e1 "${base//[0-9a-f]/1}"; says "an unknown SHA" 2 "refused: no commit 1111*"
 for s in --force -b 'main^{/x}' main~1 'HEAD@{1}' ''; do
-  run add "$r" task dev-e1 "$s"; says "start '$s'" 2 "refused: *"
+  run add "$r" task dev-e1 "$s"; says "start '$s'" 2 "refused: start must be a branch, a full commit SHA or -, not $s"
 done
 for i in ../x dev-../x dev-a/b --force -x dev dev-a..b dev-a. .dev-a 'dev-a b' $'dev-a\nx' ''; do
   run add "$r" task "$i" main; says "id '${i//$'\n'/ }'" 2 "refused: not a bead id*"
@@ -398,6 +399,9 @@ run remove "$r" "$w"; says "a locked worktree" 2 "refused: $w is locked: in use"
 git -C "$r" worktree unlock "$w"; git -C "$r" worktree lock "$w"
 run remove "$r" "$w"; says "one locked with no reason" 2 "refused: $w is locked"
 git -C "$r" worktree unlock "$w"
+ln -s nowhere "$r/.gd/worktrees/dev-i1/locked"
+run remove "$r" "$w"; says "one whose lock is a dangling symlink" 2 "refused: $w is locked"
+rm "$r/.gd/worktrees/dev-i1/locked"
 mkdir "$r/.gd/worktrees/dev-i1/modules"
 run remove "$r" "$w"; says "a worktree with a submodule's git directory" 2 "refused: $w holds a submodule"
 rmdir "$r/.gd/worktrees/dev-i1/modules"
@@ -414,6 +418,8 @@ run add "$r" owed dev-i4 "$base"; run remove "$r" "$r/.worktrees/owed-dev-i4"
 says "an owed worktree" 0 "removed $r/.worktrees/owed-dev-i4"
 git -C "$r" branch worktree-agent-i5; run add "$r" agent i5 -; run remove "$r" "$r/.claude/worktrees/agent-i5"
 says "a harness worktree" 0 "removed $r/.claude/worktrees/agent-i5"
+run add "$r" task dev-i8.1 main; run remove "$r" "$r/.worktrees/dev-i8.1"
+says "one with a dotted id" 0 "removed $r/.worktrees/dev-i8.1"
 
 run remove "$r" "$r/.worktrees/none-x"; says "a missing path" 2 "refused: no directory *prune drops its entry"
 run remove "$r" "$r/.worktrees/../sub"; says "a path with .." 2 "refused: path must hold no . or .. part*"
