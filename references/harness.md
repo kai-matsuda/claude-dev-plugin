@@ -212,16 +212,19 @@ worktree commands (dev-god2):
 
 Exit 1 with `error: <text>` is a failure of git or the file system, exit 2 with
 `refused: <reason>` a refusal; both are real, so the line is reported and the call is not
-rerun with the sandbox disabled. Three have a next step. An `add` cut off or failed while it
+rerun with the sandbox disabled. Four have a next step. An `add` cut off or failed while it
 wrote the files leaves the worktree locked, and the same `add` finishes it. One that says
 `<name>.lock: File exists` met another git command's lock: the same `add` is run again once
-that command is done, and a lock that no running command holds is the person's to delete. A
-refusal that names `/dev:setup` means the command could not write in the home directory: it
-ran inside the sandbox, since the call matched no `workflow-worktree` entry of the setup
-baseline (not merged, or the call was not plain), or that directory is not writable. Stop
-and report that. Each call is its own plain Bash call, never part of a compound one, since
-the baseline's entries are written for the plain call. Files are written as committed, so a
-file kept in Git LFS is left as its pointer.
+that command is done, and a lock that no running command holds is the person's to delete.
+One that says `cannot make branch <branch>: <name> was swapped` found part of the git
+directory replaced while it ran: it is not run again, since what lies there now may be taken
+as the branch, and the person looks at it first. A refusal that names `/dev:setup` means the
+command could not write in the home directory: it ran inside the sandbox, since the call
+matched no `workflow-worktree` entry of the setup baseline (not merged, or the call was not
+plain), or that directory is not writable. Stop and report that.
+Each call is its own plain Bash call, never part of a compound one, since the baseline's
+entries are written for the plain call. Files are written as committed, so a file kept in
+Git LFS is left as its pointer.
 
 Either way the worktree may start on the wrong base: the harness branches from
 `origin/<default-branch>` (unless the repo sets `worktree.baseRef: "head"`), and a

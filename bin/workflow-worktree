@@ -37,22 +37,29 @@
 #   file is its pointer) and no line-ending conversion.
 # - Paths: git writes in $shadow alone. Every write and delete outside it, in the worktree and in the
 #   git directory, goes through files below: a directory is entered, then compared with the one meant,
-#   and files are made, linked, renamed and deleted by bare name inside it, so a symlink planted
-#   there, before or meanwhile, is not written through. What is left:
+#   and files are made, renamed and deleted by bare name inside it, so a symlink planted there, before
+#   or meanwhile, is not written through. No hard link is made. What is left:
 #   - Reads go by path. A git directory swapped for a symlink after the checks below, symlinks below
 #     objects/ or refs/, or an objects/info/alternates can make git read another repo. So the files of
 #     a commit there can land in the new worktree, where agents can read them, also when the sandbox
-#     hides that repo from them. That repo is not written.
+#     hides that repo from them. That repo is not written. A FIFO planted where git reads, such as at
+#     the HEAD of another worktree's entry, can make the command wait until it is killed.
 #   - A directory renamed once it was entered is still written to, wherever it now lies. Whoever
 #     renamed it could already write there.
 #   - A planted <name>.lock file, or one left by a kill, fails the add until someone deletes it.
-#   - An add killed between its steps can leave the new branch, or a locked entry that prune keeps. The
-#     same add uses the branch and drops the entry, unless the entry has no gitdir file yet: that one
-#     stays until someone deletes it, and the add makes its entry under another name.
+#   - A <name>.lock swapped for something else before its rename is put in place as it is, and the add
+#     then fails with "<name> was swapped". Nothing is written through it. For the index, the same add
+#     replaces it. For a branch, it stays as the branch until someone deletes it: a later add refuses
+#     it if it is a symlink, and otherwise takes it as the branch where it names a commit.
+#   - A missing branch is checked to be missing, then renamed into place. Its <name>.lock keeps git out
+#     in between, but a branch that a program ignoring git's locks makes just then is replaced.
+#   - An add killed or failing between its steps can leave the new branch, and one killed there a locked
+#     entry that prune keeps. The same add uses the branch and drops the entry, unless the entry has no
+#     gitdir file yet: that one stays until someone deletes it, and the add makes its entry under
+#     another name.
 #   - A prune at the same moment as an add, by this script or by git, can delete the new entry, if it
 #     read the entry before its locked file was there. The add then fails. If it had written the
 #     worktree's .git by then, each later add refuses the path until someone deletes that directory.
-#   - A missing branch is put in place by a hard link, so on a file system with none the add fails.
 # - The git directory: it must be the .git directory of a checkout, owned by the user and not
 #   world-writable, reached directly or through a registered linked worktree. One with another name or a
 #   forged pointer is refused. What it cannot see: who wrote a .git directory that has the right
@@ -140,19 +147,24 @@ files() {
     sub create {
       my ($n, $data) = @_;
       my $fh = new_file($n, 0666, $n);
-      print {$fh} $data and close $fh or die "$n: $!\n";
+      print {$fh} $data and $fh->flush or die "$n: $!\n";
+      $fh
     }
     sub install {
       my ($n, $data, $must_be_new) = @_;
-      create("$n.lock", $data);
+      # held open until the compare below, so that no other file gets its inode number
+      my $fh = create("$n.lock", $data);
       # git leaves an empty directory where a deleted ref had others below it
       rmdir $n if $must_be_new;
-      # a link, unlike a rename, fails where the name is taken
-      my $done = $must_be_new ? link("$n.lock", $n) : rename("$n.lock", $n);
-      my $why = "$!";
-      # once renamed, a file of that name is the lock of another program
-      unlink "$n.lock" if $must_be_new || !$done;
-      $done or die "$n: $why\n";
+      my $taken = $must_be_new && lstat $n;
+      # not a link, which on macOS follows a symlink swapped in for the lock; a rename follows none
+      if ($taken || !rename "$n.lock", $n) {
+        my $why = $taken ? "File exists" : "$!";
+        unlink "$n.lock"; die "$n: $why\n";
+      }
+      my @made = stat $fh;
+      my @now = lstat $n;
+      @now && $made[0] == $now[0] && $made[1] == $now[1] or die "$n was swapped\n";
     }
     root($root);
     if ($mode eq "wipe") { wipe($args[0]); exit 0 }
@@ -225,6 +237,12 @@ files() {
 absolute owner "$owner"
 top=$(real "$owner") || refuse "$owner is not a directory"
 
+# where a registered worktree's gitdir file says its .git is
+entry_target() { # <admin dir>
+  local t; t=$(first_line "$1/gitdir")
+  case $t in /*) ;; *) t=$1/$t ;; esac
+  printf '%s' "$t"
+}
 # admin_of <worktree>: sets admin to its directory under <common>/worktrees, after both pointers agree
 admin_of() {
   local back ptr
@@ -236,8 +254,7 @@ admin_of() {
   admin=$(real "$ptr") || return 1
   [ "$(basename "$(dirname "$admin")")" = worktrees ] || return 1
   plain_file "$admin/gitdir" && plain_file "$admin/HEAD" || return 1
-  back=$(first_line "$admin/gitdir")
-  case $back in /*) ;; *) back=$admin/$back ;; esac
+  back=$(entry_target "$admin")
   [ "$(basename "$back")" = .git ] && [ "$(real "$(dirname "$back")")" = "$1" ]
 }
 
@@ -335,11 +352,12 @@ filling='workflow-worktree: files not written yet'
 registered() { admin_of "$1" && [ "$(dirname "$admin")" = "$common/worktrees" ]; }
 locked() { [ -e "$1/locked" ] || [ -L "$1/locked" ]; }   # <admin dir>
 lock_of() { locked "$admin" && { plain_file "$admin/locked" && first_line "$admin/locked"; return 0; }; }
-# where a registered worktree's gitdir file says its .git is
-entry_target() { # <admin dir>
-  local t; t=$(first_line "$1/gitdir")
-  case $t in /*) ;; *) t=$1/$t ;; esac
-  printf '%s' "$t"
+# entries: the directory of each registered worktree under <common>/worktrees, each ended by a NUL
+entries() {
+  local d
+  for d in "$common"/worktrees/*/; do
+    d=${d%/}; ! plain_dir "$d" || printf '%s\0' "$d"
+  done
 }
 in_worktree() { # <worktree> <git args...>: git inside it, once entered and checked
   local wt=$1; shift
@@ -361,12 +379,17 @@ fill() { # <sha>: writes its files into $path and releases the lock of $admin
 # rebased in another. Git decides, by making a worktree in $shadow, where the branch is a ref of its own.
 check_free() { # <branch> <sha>
   # to git here, $shadow is the main checkout, so its message names that
-  local d err in_shadow="'$shadow'" in_main="'$(dirname "$common")'"
+  local d f err in_shadow="'$shadow'" in_main="'$(dirname "$common")'"
   rm -f "$shadow/refs" "$shadow/packed-refs"
   mkdir "$shadow/refs" "$shadow/worktrees"
-  for d in "$common"/worktrees/*/; do
-    d=${d%/}; plain_dir "$d" || continue
+  while IFS= read -r -d '' d; do
     ln -s "$d" "$shadow/worktrees/" || fail "cannot prepare $shadow"
+  done < <(entries)
+  # where git reads the branch that the main checkout is rebasing or bisecting. Copies of plain files,
+  # so that git writes through none of them and does not wait on a FIFO
+  for f in rebase-merge/head-name rebase-apply/head-name BISECT_LOG BISECT_START; do
+    plain_dir "$(dirname "$common/$f")" && plain_file "$common/$f" || continue
+    mkdir -p "$(dirname "$shadow/$f")" && cp "$common/$f" "$shadow/$f" || fail "cannot read $common/$f"
   done
   err=$(g update-ref "refs/heads/$1" "$2" 2>&1) \
     && err=$(g worktree add --no-checkout -- "$shadow/probe" "$1" 2>&1) || fail "${err//"$in_shadow"/$in_main}"
@@ -411,15 +434,16 @@ add() { # <kind> <id> <start>
     echo "reused $path"; exit 0
   fi
 
-  for d in "$common"/worktrees/*/; do
-    d=${d%/}; plain_dir "$d" && plain_file "$d/gitdir" && [ "$(entry_target "$d")" = "$path/.git" ] || continue
+  while IFS= read -r -d '' d; do
+    plain_file "$d/gitdir" && [ "$(entry_target "$d")" = "$path/.git" ] || continue
     admin=$d
     lock=$(lock_of) || fail "$path has no .git but is still registered; prune drops an unlocked entry"
     [ "$lock" = "$filling" ] \
       || fail "$path has no .git but is still registered, and its entry is locked${lock:+: $lock}; prune keeps a locked entry"
     err=$(files wipe "$common/worktrees" "$(basename "$d")" 2>&1) || fail "$err"   # left by an add cut off early
-  done
+  done < <(entries)
   if [ -n "$new_branch" ]; then
+    # files branch meets a branch in the way only as a file or directory, and a packed one is neither
     clash=$(g for-each-ref --count=1 --format='%(refname:lstrip=2)' "refs/heads/$branch/" 2>/dev/null)
     ! g show-ref --verify -q "refs/heads/${branch%/*}" || clash=${branch%/*}
     [ -z "$clash" ] || fail "cannot make branch $branch: the branch $clash exists"
@@ -448,11 +472,11 @@ remove() { # <path>
   head=$(first_line "$admin/HEAD")
   placed "${path#"$top/"}" "$head" || refuse "$path is not a workflow worktree: it is on ${head#ref: refs/heads/}"
   if lock=$(lock_of); then refuse "$path is locked${lock:+: $lock}"; fi
-  for d in "$common"/worktrees/*/; do
-    d=${d%/}; plain_file "$d/gitdir" || continue
+  while IFS= read -r -d '' d; do
+    plain_file "$d/gitdir" || continue
     t=$(entry_target "$d"); t=$(real "$(dirname "$t")") || continue
     case $t in "$path"/*) refuse "$path holds the worktree $t" ;; esac
-  done
+  done < <(entries)
   printf '%s\n' "$head" > "$shadow/HEAD"
   for f in "$admin"/index "$admin"/sharedindex.*; do   # the second is there with core.splitIndex
     [ ! -f "$f" ] || cp "$f" "$shadow/" || fail "cannot read $f"
@@ -470,9 +494,8 @@ remove() { # <path>
 # --- prune -------------------------------------------------------------------------------------------
 prune() {
   local d t err
-  for d in "$common"/worktrees/*/; do
-    d=${d%/}
-    plain_dir "$d" && ! locked "$d" || continue
+  while IFS= read -r -d '' d; do
+    ! locked "$d" || continue
     if [ -e "$d/gitdir" ] || [ -L "$d/gitdir" ]; then
       plain_file "$d/gitdir" || continue
       t=$(entry_target "$d")
@@ -480,7 +503,7 @@ prune() {
     fi
     err=$(files wipe "$common/worktrees" "$(basename "$d")" 2>&1) || fail "$err"
     echo "pruned $(one_line "$(basename "$d")")"
-  done
+  done < <(entries)
   echo "prune done"
 }
 

@@ -6,9 +6,10 @@
 # listed below; and that no hook, filter, fsmonitor, include or attribute of any config runs, nor an
 # inherited GIT_* variable, PATH, BASH_ENV or function counts.
 # On an add and a remove, that no git call gets a variable bash cannot unset, and that both work when
-# each git call finds the git directory read-only. That symlinks planted in the git directory, and
-# directories swapped for one at a git call, get nothing outside the repo written: those of the cases
-# under "planted in the git directory", not every file git knows.
+# each git call finds the git directory read-only. That symlinks planted in the git directory,
+# directories swapped for one at a git call, and the lock of the branch or the index swapped for one
+# once it is made, get nothing outside the repo written: those of the cases under "planted in the git
+# directory", not every file git knows.
 # Not tested:
 # - "belongs to another user": a directory owned by someone else takes a chown, so root.
 # - Of the perl that writes and deletes files: "cannot open a directory", "<name> was swapped" for a
@@ -16,7 +17,8 @@
 #   back to a directory in a delete or to the new worktree once its entry is made, and of making a
 #   file in the entry it just made. It meets them only if a directory changes between two of its own
 #   system calls. So do a worktree swapped while its entry is made, and a branch made by another
-#   program while this one puts its own in place. Swaps between two programs are tested.
+#   program between the check that there is none and the rename. Swaps between two programs are tested,
+#   and of those within the perl the swap of a lock, by a copy that runs a program at that point.
 # - There too, a file it cannot delete in a directory it owns: that takes an immutable flag, which on
 #   Linux (chattr +i) takes root, so no portable test exists; a write or a close that fails, which
 #   takes a full or failing disk; and a git that cannot be started.
@@ -173,7 +175,24 @@ run add "$r" owed dev-e11 "$base";   says "and locked with no reason" 1 "error: 
 git -C "$r" checkout -q -b task/dev-e12
 run add "$owner2" task dev-e12 main; says "a branch the main checkout is on, which the message names" 1 "error: *already used by worktree at '$r'"
 git -C "$r" checkout -q main
-run add "$r" agent ../x -;           says "an agent id with .." 2 "refused: not a bead id: ../x"
+first=$r
+for how in "rebase --merge main" "rebase --apply main" "bisect start HEAD HEAD~3"; do
+  new_owner; git -C "$r" checkout -q -b task/dev-e13; echo two > "$r/a file"; git -C "$r" commit -qam two
+  git -C "$r" commit -q --allow-empty -m three; git -C "$r" commit -q --allow-empty -m four
+  git -C "$r" checkout -q main; echo other > "$r/a file"; git -C "$r" commit -qam other
+  git -C "$r" checkout -q task/dev-e13
+  # shellcheck disable=SC2086
+  git -C "$r" $how >/dev/null 2>&1
+  fx_check "git $how leaves the main checkout detached" no git -C "$r" symbolic-ref -q HEAD
+  run add "$r" task dev-e13 main
+  says "the branch of that ${how%% *} in the main checkout" 1 "error: *already used by worktree at '$r'"
+done
+git -C "$r" bisect reset >/dev/null 2>&1; git -C "$r" checkout -q main
+run add "$r" task dev-e13 main;      says "but not once it is over" 0 "made $r/.worktrees/dev-e13"
+mkdir "$r/.gd/rebase-merge"; echo refs/heads/other > "$r/.gd/rebase-merge/head-name"; chmod 000 "$r/.gd/rebase-merge/head-name"
+run add "$r" task dev-e14 main;      says "a rebase it cannot read" 1 "*error: cannot read $r/.gd/rebase-merge/head-name"
+r=$first
+run add "$r" agent ../x -;          says "an agent id with .." 2 "refused: not a bead id: ../x"
 first=$r; new_owner; other=$r; r=$first
 git -C "$other" worktree add -q "$r/.worktrees/dev-e8" -b task/dev-e8
 run add "$r" task dev-e8 main;       says "another repo's worktree at the path" 2 "refused: $r/.worktrees/dev-e8 is not a worktree of this repo"
@@ -534,6 +553,8 @@ spied add "$r" task dev-k12 main; says "the lock is gone before it is released" 
 w=$r/.worktrees/dev-k13; on_git '*update-index*' "mkdir '$r/.gd/worktrees/dev-k13/index'"
 spied add "$r" task dev-k13 main; says "a directory in the index's place" 1 "error: $w is half made: index: Is a directory; run*"
 fx_check "leaves no index.lock" no exists "$r/.gd/worktrees/dev-k13/index.lock"
+w=$r/.worktrees/dev-k14; on_git '*update-index*' 'rm "$GIT_DIR/index"; exit 0'
+spied add "$r" task dev-k14 main; says "the index it built is gone" 1 "error: $w is half made: $home/.workflow-worktree.*/index: No such file or directory; run*"
 i=1
 while IFS='|' read -r call does message; do
   i=$((i+1)); on_git "*$call*" "$does"
@@ -617,7 +638,7 @@ rm "$scratch/on-git"
 echo "== planted in the git directory to redirect a write"
 # prey: a directory outside the repo with one old file, which nothing below may change or add to
 prey() { new_owner; p=$scratch/prey$n; mkdir "$p"; echo prey > "$p/f"; touch -t 200101010000 "$p/f"; seen=$(state); }
-state() { ls -A "$p"; cat "$p/f"; perl -e 'print +(stat shift)[9]' "$p/f"; }
+state() { ls -A "$p"; cat "$p/f"; perl -e 'print join " ", (stat shift)[3, 9]' "$p/f"; }   # 3: its hard links
 untouched() { fx_check "$1: nothing outside is written" fx_eq "$(state)" "$seen"; }
 
 prey; half_made dev-p1; rm "$e/index"; ln -s "$p/f" "$e/index"
@@ -665,6 +686,10 @@ planted_ref "a symlinked reflog of the branch" \
 planted_ref "a symlinked logs directory" 'rm -rf ../../logs; ln -s "$p" ../../logs' 0 "made *"
 planted_ref "symlinked locks of the git directory" \
   'for f in HEAD packed-refs config index; do ln -s "$p/new" "../../$f.lock"; done; ln -s "$p/f" ../../ORIG_HEAD' 0 "made *"
+planted_ref "the main checkout's rebase and bisect files as symlinks" \
+  'ln -s "$p" ../../rebase-apply; mkdir ../../rebase-merge; ln -s "$p/f" ../../rebase-merge/head-name; ln -s "$p/new" ../../BISECT_LOG; ln -s "$p/f" ../../BISECT_START' 0 "made *"
+planted_ref "and as FIFOs, which do not hang it" \
+  'mkdir ../../rebase-apply ../../rebase-merge; mkfifo ../../rebase-apply/head-name ../../rebase-merge/head-name ../../BISECT_LOG ../../BISECT_START' 0 "made *"
 planted_ref "symlinked object directories" 'for i in 0 1 2 3 4 5 6 7 8 9 a b c d e f; do for j in 0 1 2 3 4 5 6 7 8 9 a b c d e f; do
   [ -e "../../objects/$i$j" ] || ln -s "$p" "../../objects/$i$j"; done; done' 0 "made *"
 
@@ -692,6 +717,22 @@ new_owner; theirs=$r; their_state() { find "$theirs/.gd" | sort; }; seen=$(their
 new_owner; on_git '*"worktree add"*' "/usr/bin/git \"\$@\"; rc=\$?; $(swap "$r/.gd" "$theirs/.gd"); exit \$rc"
 spied add "$r" task dev-p6 main; says "the git directory swapped for another repo's" 1 "error: cannot make branch task/dev-p6: $r/.gd was swapped"
 fx_check "which gets no ref and no entry" fx_eq "$(their_state)" "$seen"
+
+# a third copy, which runs on_lock's commands once it has made a <name>.lock, in the lock's directory
+sed "s|create(\"\$n.lock\", \$data);|& system \"$scratch/on-lock\", \$n;|" "$script" > "$scratch/held"; chmod +x "$scratch/held"
+fx_check "the copy differs in the line that makes a lock alone" fx_eq "$(diff "$script" "$scratch/held" | grep -c '^>')" 1
+on_lock() { printf '%s\n' '#!/bin/sh' "if [ \"\$1\" = '$1' ]; then $2; fi" > "$scratch/on-lock"; chmod +x "$scratch/on-lock"; }   # <name> <sh commands>
+held() { out=$("$scratch/held" "$@" 2>&1); rc=$?; }
+prey; on_lock dev-p9 "mv dev-p9.lock gone; ln -s '$p/f' dev-p9.lock"
+held add "$r" task dev-p9 main; untouched "the branch's lock swapped for a symlink"
+says "which fails the add" 1 "error: cannot make branch task/dev-p9: dev-p9 was swapped"
+fx_check "and makes no worktree" no exists "$r/.worktrees/dev-p9"
+run add "$r" task dev-p9 main; says "the next add refuses the symlink" 2 "refused: branch task/dev-p9 is a symbolic ref or a symlink"
+prey; w=$r/.worktrees/dev-p10; on_lock index "mv index.lock gone; ln -s '$p/f' index.lock"
+held add "$r" task dev-p10 main; untouched "the index's lock swapped for a symlink"
+says "which fails the add too" 1 "error: $w is half made: index was swapped; run the same add again"
+run add "$r" task dev-p10 main; untouched "the same add over that index"; says "which finishes it" 0 "made $w"
+fx_check "with an index of its own" no test -L "$r/.gd/worktrees/dev-p10/index"
 
 # git's own writes: each git call finds the repo's git directory read-only
 new_owner; run add "$r" task dev-p8 main
