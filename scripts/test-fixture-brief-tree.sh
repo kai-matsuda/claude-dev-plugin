@@ -20,7 +20,7 @@ pass_on_wording="this same line to the brief of each agent you spawn"
 
 fx_scratch_dir brief-tree || { echo "FAIL make the scratch dir"; exit 1; }
 
-# the script's own usage line lists its cases: "cases: plan run"
+# the script's own usage line lists its cases: "cases: plan run closed"
 cases=$("$script" seed none 2>&1 | sed -n 's/.*cases: //p')
 fx_check "the script lists its cases" test -n "$cases"
 for one in $cases; do

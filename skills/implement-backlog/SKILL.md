@@ -54,8 +54,9 @@ plan is computed again by every invocation and never stored.
 With ids, those are the candidates to judge. With none, they are the beads of `issue_type`
 `task` in `bd -C <owner> ready -n 0 --json` that carry `ready-for-agent` and whose
 `.parent`, if any, is not a bead of `issue_type` `story`; a bead that listing leaves out
-gets no line. `bd ready` omits claimed tasks, so a resume or a delivered task is planned
-only when its id is given.
+gets no line. `bd ready` omits claimed tasks, so a resume is planned only when its id is
+given. A delivered task whose open PR has come to conflict joins them without its id, as
+**Open PRs** below says.
 
 Read each one in full with `bd -C <owner> show <id> --json` (an array; `.[0]`). Then judge
 it, the first rule that fits deciding. A `skipped:` line names the id and the reason:
@@ -102,6 +103,15 @@ successor.
 With no forge, they are the `feat/*` branches whose bead has a `pr:` note the guard reads as
 open. A PR whose head branch is `feat/<id>` for a task bead is that task's (an `other`
 record when it is not planned); any other is a `pr` record.
+
+With no ids, that list also adds candidates: a PR whose head branch is `feat/<id>` for a
+bead of `issue_type` `task` that is `closed` and whose `.parent`, if any, is not a bead of
+`issue_type` `story`, and whose PR state is `conflicted`, is a candidate, planned as a
+branch update without its id being typed. A closed task whose PR is `open` is no candidate
+and still orders the candidates it overlaps; a story's task, a bead that is not `closed`
+and a PR with no such task bead are never added, and none of them gets a `skipped:` line,
+though their open PRs still show in the plan's chains, edges, `waiting:` and `merge next:`
+lines. With ids, the candidates are those ids alone, as above.
 
 ## 2. Predict the write sets
 
@@ -215,7 +225,8 @@ skipped: <id> <reason>
   `not delivered` there and `no PR` under `settle:`.
 - `unsure:` has the candidates whose confidence is `low`.
 - `skipped:` lines go in the order the ids were given or, with none given, in that of the
-  `bd ready` listing.
+  `bd ready` listing, then those of the conflicted closed tasks the open PR list added, in
+  that list's order.
 
 An overlap edge is a prediction, not a merge conflict. Say so once, beside the
 recommendation of one main orchestrator. With no Agent tool in the session, say there too
@@ -386,8 +397,8 @@ ended: <stall | human stop | what the person has to do>
   the id ahead of the content, and its `worktrees:` lines join those above. Its `owed:`
   lines are passed on as they are, with the state this session left. A run left `owed` or
   `fail` is not on `resume:` and is not carried out by a bare rerun, which skips a closed
-  task: the person types `/dev:implement-task <id>` for it (the orchestration doc's Owed
-  run).
+  task unless its open PR conflicts: the person types
+  `/dev:implement-task <id>` for it (the orchestration doc's Owed run).
 - A predecessor whose PR was closed unmerged is on a `settle:` line: no merge will release
   its successors, so the person reopens the PR or changes the beads.
 - `resume:` is the exact command that continues: the ids of every planned task not

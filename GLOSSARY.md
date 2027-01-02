@@ -437,11 +437,12 @@ _Avoid_: re-entry, resume entry
 
 **Backlog**:
 A repo's standalone tasks, the set `/dev:implement-backlog` plans from. Typed bare, its
-candidates are the tasks labelled `ready-for-agent` that `bd ready` lists, a story's tasks
-left out; given task ids, they are those tasks alone, which may include a claimed one (a
-resume) or a closed one whose open PR conflicts (a branch update). A candidate that is a
-story's task, or whose PR has merged, is skipped, not planned. The tasks of the backlog
-workable now are the backlog frontier (Frontier).
+candidates are the tasks labelled `ready-for-agent` that `bd ready` lists and each closed
+task whose open PR conflicts (a branch update), a story's tasks left out; given task ids,
+they are those tasks alone, which may include a claimed one (a resume) or a closed one
+whose open PR conflicts. A candidate that is a story's task, or whose PR has merged, is
+skipped, not planned. The tasks of the backlog workable now are the backlog frontier
+(Frontier).
 _Avoid_: backlog as a synonym for the frontier
 
 **Backlog orchestrator**:
