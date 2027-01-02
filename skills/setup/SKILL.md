@@ -21,12 +21,14 @@ edits `~/.claude` or any file outside the repo it runs in, and the check itself 
    `~/.claude/settings.json` and prints one `missing:` line per baseline `sandbox.excludedCommands`
    entry and per baseline `forge-wait` or `workflow-worktree` allow entry the file lacks
    (exact match), so an owner whose sandboxed push fails sees which exclusion is not merged;
-   an absent or unreadable file is a `confirm:` line (also when `jq` is absent), and neither leaves the exit code changed; an
-   empty file or one holding `null` is readable with no entries, so every compared entry is
-   `missing:`. When any such line is printed and no prerequisite is missing, the output's last
-   line says how many entries are not merged (a missing prerequisite exits 1 before that line). The Atlassian MCP is `present:` only when `~/.claude.json`
-   (top level or this project) or the project's `.mcp.json` lists it under `mcpServers`;
-   otherwise it is `confirm:`, never `missing:`, because a claude.ai connector is in no file.
+   an absent or unreadable file is a `confirm:` line (also when `jq` is absent), and neither
+   leaves the exit code changed; an empty file or one holding `null` is readable with no
+   entries, so every compared entry is `missing:`. When any such line is printed and no
+   prerequisite is missing, the output's last line says how many entries are not merged (a
+   missing prerequisite exits 1 before that line). The Atlassian MCP is `present:` only when
+   `~/.claude.json` (top level or this project) or the project's `.mcp.json` lists it under
+   `mcpServers`; otherwise it is `confirm:`, never `missing:`, because a claude.ai connector
+   is in no file.
 2. Show the owner the output. Tell them the stub goes into `~/.claude/CLAUDE.md` and the
    snippet is merged into `~/.claude/settings.json` (merge the arrays; do not replace
    existing entries), and that they run the hook lines as printed: they set git's global
@@ -59,9 +61,10 @@ edits `~/.claude` or any file outside the repo it runs in, and the check itself 
 4. Finish with `/dev:setup-repo` as the next step, per repo.
 
 The baseline is org-neutral apart from the rule pairs of two plugin commands, `forge-wait`
-and `workflow-worktree`: it denies reads of secret files, asks before destructive git and `bd dolt push`, allows `bd`, and enables the sandbox with the beads
-and Dolt directories writable and push, fetch and pull excluded. `~/.config/bd` is writable too,
-because `bd` writes its user-level config there. The `forge-wait` pair: the plugin's own
+and `workflow-worktree`: it denies reads of secret files, asks before destructive git and
+`bd dolt push`, allows `bd`, and enables the sandbox with the beads and Dolt directories
+writable and push, fetch and pull excluded. `~/.config/bd` is writable too, because `bd`
+writes its user-level config there. The `forge-wait` pair: the plugin's own
 `forge-wait`, the script the plugin ships in its `bin/` directory, run with its five arguments,
 is both excluded from the sandbox (`sandbox.excludedCommands`) and allowed
 (`permissions.allow`). Claude Code puts a plugin's `bin/` on the Bash tool's `PATH` while the
@@ -132,8 +135,8 @@ checkout that agents can edit, such as under `claude --plugin-dir .`, and take t
 such a session when they are merged. The rules name a command, not a file: there the `bin/`
 on `PATH` is the checkout's own, a sandboxed agent can rewrite the script, and its next call
 runs the rewritten one outside the sandbox with no prompt. An installed plugin's copy lies
-in `~/.claude/plugins`, which the sandbox keeps agents from writing. In a session without the
-pairs, the person runs the worktree command from a terminal or approves each call with the
-sandbox disabled.
+in `~/.claude/plugins`, which the sandbox keeps agents from writing. In a session without
+the pairs, the person runs the worktree command from a terminal or approves each call with
+the sandbox disabled.
 
 Toolchain, registry and forge-CLI entries are the owner's own to add.

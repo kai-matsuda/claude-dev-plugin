@@ -4,8 +4,9 @@
 # finishing a half-made one, a missing worktrees/ directory, a linked-worktree owner), remove and
 # prune; each argument, path and owner it refuses; and that no hook, filter, fsmonitor, include or
 # attribute of any config runs, nor an inherited GIT_* variable, PATH, BASH_ENV or function counts.
+# On an add and a remove, that no git call gets a variable bash cannot unset.
 # The sandbox these tests run in denies writes in a directory named .git and in the home directory, so
-# all but the last section run a copy of the script with its two settings for those replaced: the
+# all but the last check run a copy of the script with its two settings for those replaced: the
 # owners' git directory is .gd and the home is in the scratch directory. The shipped script itself is
 # run only to see it refuse such a repo. No test runs it from outside a sandbox against a real .git.
 # Usage: scripts/test-workflow-worktree-script.sh
@@ -13,6 +14,7 @@ set -uo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 source "$repo_root/scripts/fixture-test-lib.sh"   # fx_scratch_dir, fx_git_repo, fx_check, fx_eq, fx_report_fails
 shipped=$repo_root/bin/workflow-worktree
+exec </dev/null   # a trap that fires reads its stdin, and would wait on an open one
 
 fx_scratch_dir workflow-worktree-script
 scratch=$(cd "$scratch" && pwd -P)
@@ -127,6 +129,7 @@ run;                                 says "no argument" 2 "refused: usage:*"
 run list "$r";                       says "another command" 2 "refused: usage:*"
 run add r task dev-e1 main;          says "a relative owner" 2 "refused: owner must be an absolute path*"
 run add "$r/sub/.." task dev-e1 main; says "an owner with .." 2 "refused: owner must hold no . or .. part*"
+run add "$r"$'\n' task dev-e1 main;  says "an owner with a newline" 2 "refused: owner holds a control character"
 run add "$r/sub" task dev-e1 main;   says "a subdirectory of a checkout" 2 "refused: *not the top of a git checkout"
 run add "$r/none" task dev-e1 main;  says "a missing owner" 2 "refused: *is not a directory"
 mkdir "$r/.worktrees/dev-e2"; echo mine > "$r/.worktrees/dev-e2/f"
@@ -208,6 +211,22 @@ says "remove with a per-worktree config" 0 "removed $r/.worktrees/dev-g2"
 fx_check "ran nothing it names" no exists "$ran"
 git -C "$r/.worktrees" status >/dev/null 2>&1
 fx_check "the traps do fire for plain git" exists "$ran"
+
+# a second copy whose own PATH starts with a git that logs the names in its environment, then is git
+mkdir "$scratch/spy"
+sed "s|^export PATH=|&$scratch/spy:|" "$script" > "$scratch/spied"; chmod +x "$scratch/spied"
+printf '%s\n' '#!/usr/bin/perl' "open(my \$l, '>>', '$scratch/envs') or die;" \
+  'print $l join(" ", sort keys %ENV), " : @ARGV\n"; close $l; exec "/usr/bin/git", @ARGV;' > "$scratch/spy/git"
+chmod +x "$scratch/spy/git"
+new_owner
+out=$(env a-b=1 "$scratch/spied" add "$r" task dev-g3 main 2>&1); rc=$?
+says "add with a variable bash cannot unset" 0 "made $r/.worktrees/dev-g3"
+out=$(env a-b=1 "$scratch/spied" remove "$r" "$r/.worktrees/dev-g3" 2>&1); rc=$?
+says "remove with one" 0 "removed $r/.worktrees/dev-g3"
+fx_check "the log holds the calls that write the files" grep -q ' : cat-file --batch$' "$scratch/envs"
+fx_check "no git call gets the variable" no grep -q 'a-b' "$scratch/envs"
+fx_check "every git call on the repo gets the same settings" \
+  fx_eq "$(grep GIT_DIR "$scratch/envs" | sed 's/ : .*//' | sort -u | grep -c .)" 1
 
 echo "== untrusted owners"
 fx_git_repo "$scratch/u1"; git -C "$scratch/u1" commit -q --allow-empty -m base
@@ -299,6 +318,7 @@ says "a harness worktree" 0 "removed $r/.claude/worktrees/agent-i5"
 run remove "$r" "$r/.worktrees/none-x"; says "a missing path" 2 "refused: no directory *prune drops its entry"
 run remove "$r" "$r/.worktrees/../sub"; says "a path with .." 2 "refused: path must hold no . or .. part*"
 run remove "$r" .worktrees/dev-i1;     says "a relative path" 2 "refused: path must be an absolute path*"
+run remove "$r" "$r/.worktrees/dev-i1"$'\n'; says "a path with a newline" 2 "refused: path holds a control character"
 run remove "$r" "$r/sub";              says "a path outside the worktree directories" 2 "refused: *not a workflow worktree of $r"
 run remove "$r" "$r";                  says "the owner itself" 2 "refused: *not a workflow worktree of $r"
 run remove "$r" "$r/.worktrees/dev-i1" --force; says "an extra option" 2 "refused: usage:*"
@@ -329,7 +349,7 @@ run prune "$r" --expire=now; says "an extra option" 2 "refused: usage:*"
 
 echo "== where it runs"
 chmod 500 "$home"
-run prune "$r"; says "a home directory it cannot write, as in the sandbox" 2 "refused: cannot write in $home, so this runs inside the sandbox*"
+run prune "$r"; says "a home directory it cannot write, as in the sandbox" 2 "refused: cannot write in $home: either this runs inside the sandbox*/dev:setup*or that directory is not writable"
 chmod 700 "$home"
 new_owner
 out=$("$shipped" prune "$r" 2>&1); rc=$?

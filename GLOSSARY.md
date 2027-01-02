@@ -175,9 +175,9 @@ owner in place of the session's repo and never removes it.
 
 **Worktree command**:
 The plugin's `bin/workflow-worktree`, which makes, removes and prunes the worktrees the
-workflow uses and no others. With the baseline settings pasted it runs outside the sandbox,
-so it refuses any other path or branch, and an owner repo it cannot trust. It never forces a
-removal and keeps the branch. The harness doc's Worktrees introduces it.
+workflow uses and no others. It refuses any other path or branch, and an owner repo it
+cannot trust, inside the sandbox or out; with the baseline settings pasted it runs outside.
+It never forces a removal and keeps the branch. The harness doc's Worktrees introduces it.
 _Avoid_: worktree script, worktree helper
 
 **Text blocker**:
@@ -824,8 +824,8 @@ the lines the runbook has the owner add by hand (the `~/src` sandbox allowlist,
 `beads.role`, `BD_EXPORT_AUTO`). `/dev:setup` checks the prerequisites,
 compares the baseline's sandbox exclusions and its `forge-wait` and `workflow-worktree`
 allows with the owner's `~/.claude/settings.json`, and hands the owner the stub, the
-baseline and the hook's gitconfig lines, nothing more; on Kai's own machines chezmoi applies all of
-it, so the skill finds nothing missing there.
+baseline and the hook's gitconfig lines, nothing more; on Kai's own machines chezmoi applies
+all of it, so the skill finds nothing missing there.
 _Avoid_: bootstrap, onboarding
 
 **Repo setup**:

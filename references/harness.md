@@ -212,9 +212,10 @@ Exit 1 with `error: <text>` is a failure of git or the file system, exit 2 with
 `refused: <reason>` a refusal; both are real, so the line is reported and the call is not
 rerun with the sandbox disabled. Two have a next step. An `add` cut off or failed while it
 wrote the files leaves the worktree locked, and the same `add` finishes it. A refusal that
-names `/dev:setup` means the command ran inside the sandbox, which denies the writes it
-needs: the machine lacks the setup baseline's `workflow-worktree` entries, so stop and
-report that. Each call is its own plain Bash call, never part of a compound one, since the
+names `/dev:setup` means the command could not write in the home directory: it ran inside
+the sandbox, since the call matched no `workflow-worktree` entry of the setup baseline (not
+merged, or the call was not plain), or that directory is not writable. Stop and report
+that. Each call is its own plain Bash call, never part of a compound one, since the
 baseline's entries are written for the plain call. Files are written as committed, so a file
 kept in Git LFS is left as its pointer.
 
@@ -253,7 +254,9 @@ line, which makes the agent independent of the draw. Two riders, from that probe
 state does not survive a Bash call (the next call saw the old `TMPDIR` again), so the
 `export` is repeated at the head of every call that runs `mktemp`, a heredoc or a script:
 `export TMPDIR=<worktree>/.tmp; <command>`. A `git` call takes no such prefix: git runs alone,
-each git call its own Bash call with no `export` in front. A script runs as that prefix and the script call alone: its exit code is read from the tool result and a saved log is read in a separate call, with no `time` wrapper, no `; echo rc=$?` and no redirect chained into a grep, since the worktree guard refuses a chain it cannot verify as a script run (dev-zy89). And macOS `mktemp` (`/usr/bin/mktemp` on
+each git call its own Bash call with no `export` in front. Nor does a
+`workflow-worktree` call: the baseline's entries match only a call that starts with that
+name (dev-god2). A script runs as that prefix and the script call alone: its exit code is read from the tool result and a saved log is read in a separate call, with no `time` wrapper, no `; echo rc=$?` and no redirect chained into a grep, since the worktree guard refuses a chain it cannot verify as a script run (dev-zy89). And macOS `mktemp` (`/usr/bin/mktemp` on
 Darwin 27, whatever its manual says of `-t`) ignores `TMPDIR` altogether, with or without
 `-t`, and uses the user temp directory under `/var/folders`, so `mktemp -d` always takes
 an explicit template under the directory, `mktemp -d <worktree>/.tmp/<name>.XXXXXX` (the

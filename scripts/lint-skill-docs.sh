@@ -94,7 +94,9 @@
 #      reinitialising on an abort, checked with bd where whose failure names the init commit,
 #      which /setup-repo cites without restating and the story publish follows, a failed
 #      init there a no (dev-zyx), and its "Has a database" rule (.beads/ exists and bd where
-#      names it), which every other gating skill cites (dev-e87);
+#      names it), which every other gating skill cites (dev-e87); harness.md's Worktree command
+#      forms and how it is called, and /setup's warning on where its rule pairs are not merged
+#      (dev-god2);
 #   7. /story-to-tasks: the spec fetch pointer, the story cutter and publish triggers, the
 #      design field read, the one test and "home <home name>" in the template's Parent line,
 #      the pair read per edge (one bump per publish blocker, Dependency:/Dependent: lines),
@@ -1889,6 +1891,7 @@ hasc "the Worktree command's remove form" '`workflow-worktree remove <owner> <pa
 hasc "the Worktree command's prune form" '`workflow-worktree prune <owner>`'
 hasc "a failed Worktree command is not rerun unsandboxed" 'rerun with the sandbox disabled. Two have a next step.'
 hasc "the Worktree command runs as its own plain call" 'Each call is its own plain Bash call, never part of a compound one'
+para_has "$head_tmpdir" "the Worktree command takes no TMPDIR prefix" '`workflow-worktree` call: the baseline'"'"'s entries match only a call that starts with that'
 fi
 if doc 6 "tracker rules" "$refs/issue-tracker.md"; then
 # a pr: note alone does not make a finished story: its last delivered: note must name the branch's
@@ -1963,6 +1966,11 @@ lacks "setup-repo restating the init rule" "$pin_never_through_c"
 hasc "setup-repo stops before the pruning" 'A stop there comes before the pruning'
 # the check target step writes no ci target: the extension is a repo owner's to add (orchestration doc, Check command)
 hasc "setup-repo writes no ci target" 'It writes no `ci` target'
+fi
+# /setup says where the unsandboxed commands' rule pairs are not merged (dev-god2)
+if doc 6 "/setup" "$skills/setup/SKILL.md"; then
+hasc "setup says where not to merge the pairs" 'Do not merge the `forge-wait` and `workflow-worktree` pairs where the plugin runs from a'
+hasc "setup names a checkout that agents can edit as that place" 'checkout that agents can edit, such as under `claude --plugin-dir .`'
 fi
 # one has-a-database rule, stated once in the tracker doc and cited by every gate: .beads/ exists
 # and bd where names it (dev-e87); section 5 sweeps a gate on the directory alone, and section 1

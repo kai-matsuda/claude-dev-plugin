@@ -159,16 +159,16 @@ fx_check "full machine prints the baseline snippet as the file holds it" prints_
 fx_check "full machine prints no FORGE_WAIT_PATH placeholder" bash -c '! grep -q "FORGE_WAIT_PATH" <<<"$1"' _ "$out"
 fx_check "the plugin ships forge-wait as an executable in bin/" test -x "$repo_root/bin/forge-wait"
 fx_check "the plugin no longer ships forge-wait.sh under scripts/" bash -c '[ ! -e "$1" ]' _ "$repo_root/scripts/forge-wait.sh"
-# what the printed rules match, as a shell glob. fw_rule_match models a matcher that splits a
+# what the printed rules match, as a shell glob. rules_match models a matcher that splits a
 # compound command on && || ; | & and requires every part to match (how permission rules are
 # documented to behave; on Claude Code 2.1.308 sandbox.excludedCommands also took no compound
 # command, dev-re7g);
-# fw_whole_match models one that does not split and globs the whole string
-fw_rules() { # <settings> <command>: the printed rule pair of a plugin command, one per line
+# rules_match_unsplit models one that does not split and globs the whole string
+plugin_rules() { # <settings> <command>: the printed rule pair of a plugin command, one per line
   jq -r '(.sandbox.excludedCommands[], (.permissions.allow[] | sub("^Bash\\("; "") | sub("\\)$"; ""))) | select(startswith($c + " "))' \
     --arg c "$2" <<<"$1"
 }
-fw_rule_match() { # <command>
+rules_match() { # <rules> <command>
   local pat seg
   while IFS= read -r pat; do
     while IFS= read -r seg; do
@@ -177,17 +177,17 @@ fw_rule_match() { # <command>
     done < <(printf '%s\n' "$2" | sed -e 's/&&/;/g' -e 's/||/;/g' -e 's/|/;/g' -e 's/&/;/g' | tr ';' '\n')
   done <<<"$1"
 }
-fw_whole_match() { # <rules> <command>: every rule globbed against the whole command string, unsplit
+rules_match_unsplit() { # <rules> <command>: every rule globbed against the whole command string, unsplit
   local pat
   while IFS= read -r pat; do [[ $2 == $pat ]] || return 1; done <<<"$1"
 }
-fw_printed=$(fw_rules "$(cat "$snippet")" forge-wait)
-fw_hit() { fw_rule_match "$fw_printed" "$1"; }
+fw_printed=$(plugin_rules "$(cat "$snippet")" forge-wait)
+fw_hit() { rules_match "$fw_printed" "$1"; }
 fw_miss() { ! fw_hit "$1"; }
 fx_check "the printed rules are two, one exclusion and one allow" test "$(grep -c . <<<"$fw_printed")" = 2
 fx_check "the printed rules match the bare command with its five arguments" fw_hit "forge-wait /x/owner gh a/b 12 abc1234"
 fx_check "the printed rules match the bare command with the tea forge" fw_hit "forge-wait /x/owner tea o/r 3 abc1234"
-# note: fw_rule_match splits a compound command first, so the compound checks below would also pass
+# note: rules_match splits a compound command first, so the compound checks below would also pass
 # under a free-trailing-* rule; the whole-string check below is what tells the two rules apart
 fx_check "the printed rules miss a compound command after the five arguments" fw_miss "forge-wait /x gh a/b 1 c && touch /x/y"
 fx_check "the printed rules miss a command chained with ;" fw_miss "forge-wait /x gh a/b 1 c; rm -rf /x"
@@ -196,12 +196,12 @@ fx_check "the printed rules miss a command run first" fw_miss "touch /x/y && for
 fx_check "the printed rules miss the command with four arguments" fw_miss "forge-wait /x gh a/b 1"
 # tells the five-* rule from a free trailing * ("forge-wait *"): the call with a short argument
 # list matches the free rule and misses the printed one
-fx_check "a free trailing * rule would match the command with three arguments" fw_rule_match "forge-wait *" "forge-wait /x gh a/b"
+fx_check "a free trailing * rule would match the command with three arguments" rules_match "forge-wait *" "forge-wait /x gh a/b"
 fx_check "the printed rules miss the command with three arguments" fw_miss "forge-wait /x gh a/b"
 # known limit: a glob cannot stop the whole-string match, so if the matcher does not split a
 # compound command, the five * words span "a b c d e && touch /x/y" and the rule matches it; the
 # script's own argument checks and a matcher that splits are what stop it, not the glob
-fx_check "known limit: unsplit, the printed rules match a compound command whose first part has five words" fw_whole_match "$fw_printed" "forge-wait /x gh a/b 1 c && touch /x/y"
+fx_check "known limit: unsplit, the printed rules match a compound command whose first part has five words" rules_match_unsplit "$fw_printed" "forge-wait /x gh a/b 1 c && touch /x/y"
 fx_check "the printed rules miss the command with no arguments" fw_miss "forge-wait"
 # PATH=... forge-wait starts with PATH=, so the rule text does not match it
 fx_check "the printed rules miss a PATH=-prefixed call" fw_miss "PATH=/x/evil:/usr/bin forge-wait /x gh a/b 1 c"
@@ -212,8 +212,8 @@ fx_check "the printed rules miss a tea command" fw_miss "tea pr list --repo /x"
 # the worktree command (dev-god2): one rule pair per subcommand, a * per argument
 fx_check "the plugin ships workflow-worktree as an executable in bin/" test -x "$repo_root/bin/workflow-worktree"
 ww_hit() { # <command>: the exclusion and the allow of its subcommand both match it
-  local rules; rules=$(fw_rules "$(cat "$snippet")" "$(cut -d' ' -f1,2 <<<"$1")")
-  [ "$(grep -c . <<<"$rules")" = 2 ] && fw_rule_match "$rules" "$1"
+  local rules; rules=$(plugin_rules "$(cat "$snippet")" "$(cut -d' ' -f1,2 <<<"$1")")
+  [ "$(grep -c . <<<"$rules")" = 2 ] && rules_match "$rules" "$1"
 }
 ww_miss() { ! ww_hit "$1"; }
 fx_check "the printed rules match an add" ww_hit "workflow-worktree add /x/owner task dev-a1 feat/x"
@@ -226,9 +226,7 @@ fx_check "the printed rules miss another subcommand" ww_miss "workflow-worktree 
 fx_check "the printed rules miss a compound command" ww_miss "workflow-worktree prune /x/owner && touch /x/y"
 fx_check "the printed rules miss a path-qualified workflow-worktree" ww_miss "/x/bin/workflow-worktree prune /x/owner"
 fx_check "known limit: unsplit, the printed prune rules match a compound command" \
-  fw_whole_match "$(fw_rules "$(cat "$snippet")" "workflow-worktree prune")" "workflow-worktree prune /x/owner && touch /x/y"
-fx_check "the setup skill says not to merge the pairs where agents can edit the plugin's checkout" \
-  grep -q 'Do not merge the `forge-wait` and `workflow-worktree` pairs where the plugin runs from a checkout that agents can edit, such as under `claude --plugin-dir \.`' <(tr '\n' ' ' <"$repo_root/skills/setup/SKILL.md")
+  rules_match_unsplit "$(plugin_rules "$(cat "$snippet")" "workflow-worktree prune")" "workflow-worktree prune /x/owner && touch /x/y"
 # the trailer hook's gitconfig snippet (dev-ekcl.1.3, INFRA-47): the printed `git config --global`
 # commands are generated from it, one per entry in the snippet's order; a repeated key is added,
 # not replaced, so pasting the lines twice leaves each key once
