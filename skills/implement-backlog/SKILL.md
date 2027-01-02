@@ -296,7 +296,7 @@ other joins them in this invocation.
      `git -C <owner> worktree add --no-track -b feat/<id> <path> <base>`
 
    Every `worktree prune` and `worktree remove` of this skill runs with the sandbox
-   disabled, as the harness doc's Worktrees says, and none with `--force`. A task whose
+   disabled, unless the harness doc's Worktrees says it need not be, and none with `--force`. A task whose
    worktree git refuses to make or remove is not started: its line is
    `failed: <id> <git's error>`, and a worktree git refused to remove goes on a
    `worktrees:` line too, with that error as the reason. In a repo whose `.gitignore`
