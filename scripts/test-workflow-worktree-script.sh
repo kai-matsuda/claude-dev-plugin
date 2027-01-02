@@ -216,7 +216,7 @@ new_owner; mkdir -p "$r/.gd/refs/heads/task/dev-e5" "$r/.gd/refs/heads/task/dev-
 run add "$r" task dev-e5 main;       says "but not an empty directory left in the branch's place" 0 "made *"
 run add "$r" task dev-e6 main;       says "one that is not empty" 1 "error: cannot make branch task/dev-e6: dev-e6: File exists"
 echo junk > "$r/.gd/refs/heads/task/dev-e7"
-run add "$r" task dev-e7 main;       says "a branch file that names no commit" 1 "*error: cannot make branch task/dev-e7: dev-e7: File exists"
+run add "$r" task dev-e7 main;       says "a branch file that names no commit" 1 "error: cannot make branch task/dev-e7: dev-e7: File exists"
 fx_check "and its lock is not left" fx_eq "$(find "$r/.gd/refs" -name '*.lock')" ""
 
 echo "== a half-made worktree"
@@ -225,7 +225,7 @@ missing=$(git -C "$r" rev-parse "HEAD:sub/deep/f")
 obj=$r/.gd/objects/${missing:0:2}/${missing:2}
 mv "$obj" "$scratch/object"
 run add "$r" task dev-f1 main
-says "a failure while writing files names the remedy" 1 "error: *half made*run the same add again"
+says "a failure while writing files names the remedy" 1 "error: $r/.worktrees/dev-f1 is half made: *sub/deep/f: cannot read its object $missing; run the same add again"
 run remove "$r" "$r/.worktrees/dev-f1"
 says "the half-made one is locked against remove" 2 "refused: *is locked: workflow-worktree: files not written yet"
 run add "$r" owed dev-f2 "$base"
@@ -539,6 +539,10 @@ half_made() { # <id>: a registered worktree that the next add finishes
   echo 'workflow-worktree: files not written yet' > "$e/locked"
 }
 new_owner; w=$r/.worktrees/dev-k1
+printf '%s\n' '#!/bin/sh' 'd=$(/usr/bin/mktemp "$@") && chmod 000 "$d" && echo "$d"' > "$scratch/spy/mktemp"; chmod +x "$scratch/spy/mktemp"
+spied prune "$r"; says "its private directory cannot be entered" 1 "error: cannot enter $home/.workflow-worktree.??????"
+fx_check "and is not left" fx_eq "$(ls -A "$home")" ""
+rm "$scratch/spy/mktemp"
 on_git '*core.excludesFile*' 'exit 1'
 spied prune "$r"; says "its own config cannot be written" 1 "error: cannot write $home/.workflow-worktree.*/config"
 on_git '*--file*core.excludesFile*' 'touch "$GIT_DIR/packed-refs"'

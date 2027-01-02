@@ -29,7 +29,9 @@
 #   run. Git runs on a private common directory ($shadow) whose config this script writes and whose
 #   refs and objects are links to the repo's; GIT_DIR makes git read that one. So no hook, filter,
 #   fsmonitor or include of any config runs. Read from the repo's config, as data: its extensions and
-#   four core booleans; from the user's: core.excludesFile.
+#   four core booleans; from the user's: core.excludesFile. Once an add checks that its branch is free,
+#   the refs in $shadow are private and hold that branch alone, beside links to the repo's worktree
+#   entries and copies of the files that name what the main checkout is rebasing or bisecting.
 #   $shadow lies in the home directory of the password file, which the sandbox must not let agents
 #   write; where this script cannot write there either (it runs inside the sandbox, or the directory
 #   is not writable), it refuses.
@@ -43,10 +45,15 @@
 #     objects/ or refs/, or an objects/info/alternates can make git read another repo. So the files of
 #     a commit there can land in the new worktree, where agents can read them, also when the sandbox
 #     hides that repo from them. That repo is not written. A FIFO planted where git reads, such as at
-#     the HEAD of another worktree's entry, can make the command wait until it is killed.
+#     the HEAD of another worktree's entry, can make the command wait until it is killed. A SIGTERM
+#     waits for the git below it to end. Killing that git in an add that waits at such a HEAD ends the
+#     add with an error, cleaned up. A SIGKILL of the command leaves ~/.workflow-worktree.XXXXXX, to
+#     be deleted by hand.
 #   - A directory renamed once it was entered is still written to, wherever it now lies. Whoever
 #     renamed it could already write there.
 #   - A planted <name>.lock file, or one left by a kill, fails the add until someone deletes it.
+#     So does a file that names no commit, or a directory that is not empty, where a missing branch
+#     would go ("<name>: File exists").
 #   - A <name>.lock swapped for something else before its rename is put in place as it is, and the add
 #     then fails with "<name> was swapped". Nothing is written through it. For the index, the same add
 #     replaces it. For a branch, it stays as the branch until someone deletes it: a later add refuses
@@ -280,7 +287,8 @@ shadow=
 trap '[ -z "$shadow" ] || rm -rf "${shadow:?}"' EXIT
 shadow=$(mktemp -d "$home/.workflow-worktree.XXXXXX" 2>/dev/null) \
   || { shadow=; refuse "cannot write in $home: either this runs inside the sandbox, so merge the workflow-worktree entries of the setup baseline (/dev:setup), or that directory is not writable"; }
-shadow=$(real "$shadow")
+real_shadow=$(real "$shadow") || fail "cannot enter $shadow"   # $shadow stays set, for the trap
+shadow=$real_shadow
 # all that git gets from the environment; it makes git read no config but $shadow's
 git_env=(PATH="$PATH" LC_ALL=C HOME="$shadow" GIT_DIR="$shadow"
   GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ATTR_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1
@@ -411,7 +419,7 @@ add() { # <kind> <id> <start>
   if [ -n "$branch" ] && { [ -L "$common/refs/heads/$branch" ] || g symbolic-ref -q "refs/heads/$branch" >/dev/null 2>&1; }; then
     refuse "branch $branch is a symbolic ref or a symlink"
   fi
-  if [ -n "$branch" ] && sha=$(g rev-parse -q --verify "refs/heads/$branch^{commit}"); then new_branch=
+  if [ -n "$branch" ] && sha=$(g rev-parse -q --verify "refs/heads/$branch^{commit}" 2>/dev/null); then new_branch=
   elif [ "$start" = - ]; then refuse "no branch $branch"
   elif [[ $start =~ ^[0-9a-f]{$sha_len}$ ]]; then
     sha=$(g rev-parse -q --verify "$start^{commit}") || refuse "no commit $start"

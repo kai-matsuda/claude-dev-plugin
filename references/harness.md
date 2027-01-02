@@ -212,10 +212,13 @@ worktree commands (dev-god2):
 
 Exit 1 with `error: <text>` is a failure of git or the file system, exit 2 with
 `refused: <reason>` a refusal; both are real, so the line is reported and the call is not
-rerun with the sandbox disabled. Four have a next step. An `add` cut off or failed while it
+rerun with the sandbox disabled. Five have a next step. An `add` cut off or failed while it
 wrote the files leaves the worktree locked, and the same `add` finishes it. One that says
 `<name>.lock: File exists` met another git command's lock: the same `add` is run again once
 that command is done, and a lock that no running command holds is the person's to delete.
+One that says `cannot make branch <branch>: <name>: File exists`, with no `.lock`, is run
+again once: if it says so again, a file that names no commit or a directory that is not
+empty lies where the branch would go, and that is the person's to delete.
 One that says `cannot make branch <branch>: <name> was swapped` found part of the git
 directory replaced while it ran: it is not run again, since what lies there now may be taken
 as the branch, and the person looks at it first. A refusal that names `/dev:setup` means the
