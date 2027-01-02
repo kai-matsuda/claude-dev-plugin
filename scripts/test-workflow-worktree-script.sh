@@ -74,6 +74,7 @@ clean() { fx_eq "$(git -C "$1" status --porcelain 2>&1)" ""; }
 at() { fx_eq "$(git -C "$1" rev-parse HEAD 2>&1)" "$2"; }
 no() { ! "$@"; }
 exists() { [ -e "$1" ] || [ -L "$1" ]; }
+unfinish() { echo 'workflow-worktree: files not written yet' > "$1/locked"; }   # <entry>: locks it as a half-made one
 
 echo "== add"
 new_owner
@@ -247,7 +248,7 @@ git -C "$r" update-ref -d refs/heads/task/dev-f3
 run add "$r" task dev-f3 main
 says "one whose branch is gone is not finished" 1 "error: $r/.worktrees/dev-f3 has no commit at HEAD"
 run add "$r" task dev-f4 main; w=$r/.worktrees/dev-f4 e=$r/.gd/worktrees/dev-f4
-rm -rf "$w"; mkdir "$w"; rm "$e/index"; echo 'workflow-worktree: files not written yet' > "$e/locked"
+rm -rf "$w"; mkdir "$w"; rm "$e/index"; unfinish "$e"
 run add "$r" task dev-f4 main
 says "one cut off before its .git was written is made again" 0 "made $w"
 fx_check "with one entry" fx_eq "$(ls "$r/.gd/worktrees" | grep -c dev-f4)" 1
@@ -383,6 +384,9 @@ new_owner; rm "$r/.gd/HEAD"
 run prune "$r"; says "a git directory with no HEAD" 2 "refused: refused to trust *not a whole git directory"
 new_owner; echo '[broken' >> "$r/.gd/config"
 run prune "$r"; says "an unreadable config" 2 "refused: refused to trust *config is unreadable"
+new_owner; chmod 000 "$r/.gd/config"
+run prune "$r"; says "a config with no read permission" 2 "refused: refused to trust *config is unreadable"
+chmod 600 "$r/.gd/config"
 new_owner; git config --file "$r/.gd/config" extensions.refStorage reftable
 run prune "$r"; says "an unknown extension" 2 "refused: *extension refstorage*"
 new_owner; git config --file "$r/.gd/config" extensions.objectFormat odd
@@ -457,14 +461,14 @@ on_git '*ls-files*' 'exit 1'; spied add "$r" task dev-t2 main   # so that each a
 on_git '*ls-files*' "cat '$scratch/list'; exit 0"
 git_takes() { # <path>: whether git itself puts it in an index
   rm -f "$scratch/taken"
-  GIT_INDEX_FILE=$scratch/taken git -C "$r" -c core.protectHFS=true -c core.protectNTFS=true \
+  GIT_INDEX_FILE=$scratch/taken /usr/bin/git -C "$r" -c core.protectHFS=true -c core.protectNTFS=true \
     update-index --add --cacheinfo "100644,$blob,$1" 2>/dev/null
 }
 listed() { local f; for f in "$@"; do printf '100644 %s 0\t%s\0' "$blob" "$f"; done > "$scratch/list"; }
 barred() { # <path>
-  echo 'workflow-worktree: files not written yet' > "$r/.gd/worktrees/dev-t2/locked"
+  unfinish "$r/.gd/worktrees/dev-t2"
   listed first "$1"; spied add "$r" task dev-t2 main
-  says "the path '$1'" 1 "error: $w is half made: *: git takes no such path; run the same add again"
+  says "the path '$1'" 1 "error: $w is half made: *: git takes no such path; no add of commit $base can finish it"
   fx_check "git refuses it too" no git_takes "$1"
   fx_check "nothing is written" fx_eq "$(ls -A "$w")" .git
 }
@@ -478,7 +482,7 @@ fx_check "nothing was written outside by any" fx_eq "$(ls -A "$scratch/outside")
 # Claude Code's sandbox lets nothing write a .gitmodules; the add then gets as far as trying to
 listed .gitmodules; spied add "$r" task dev-t2 main
 if (: > "$scratch/.gitmodules") 2>/dev/null; then
-  says "a .gitmodules is written" 0 "made $w"; echo 'workflow-worktree: files not written yet' > "$r/.gd/worktrees/dev-t2/locked"
+  says "a .gitmodules is written" 0 "made $w"; unfinish "$r/.gd/worktrees/dev-t2"
 else says "a .gitmodules is not refused" 1 "*half made: .gitmodules: Operation not permitted;*"; fi
 good=(.gitignore .github/x .gitattributes .git-x .gitx '.git x' git~2 git~1x git 'x:.git' 'a\b' ..x ... .x $'.g\xc2\xadit' $'.git\xc3\xa9')
 listed "${good[@]}"; spied add "$r" task dev-t2 main
@@ -596,7 +600,7 @@ fx_check "keeps the rest" fx_eq "$(ls "$e" | tr '\n' ' ')" "dangling link locked
 echo "== a failure or a swap while it runs"
 half_made() { # <id>: a registered worktree that the next add finishes
   run add "$r" task "$1" main; w=$r/.worktrees/$1 e=$r/.gd/worktrees/$1
-  echo 'workflow-worktree: files not written yet' > "$e/locked"
+  unfinish "$e"
 }
 new_owner; w=$r/.worktrees/dev-k1
 printf '%s\n' '#!/bin/sh' 'd=$(/usr/bin/mktemp "$@") && chmod 000 "$d" && echo "$d"' > "$scratch/spy/mktemp"; chmod +x "$scratch/spy/mktemp"

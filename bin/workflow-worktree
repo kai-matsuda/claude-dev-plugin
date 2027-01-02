@@ -19,7 +19,8 @@
 #                                 gitdir file names a .git that does not exist
 #   error: <text>                 exit 1, git or the file system failed. An add that fails once the
 #                                 worktree is registered leaves it locked; the same add finishes it,
-#                                 unless a prune took its entry (Paths, below).
+#                                 unless a prune took its entry (Paths, below) or the commit holds a
+#                                 path that git refuses ("invalid path", "git takes no such path").
 #   refused: <reason>             exit 2, no worktree made or removed
 # What it does not trust, and how:
 # - The environment: git, and the perl that writes and deletes files, get none of it; PATH and the
@@ -43,10 +44,11 @@
 #   or meanwhile, is not written through. No hard link is made. The paths an add writes come from the
 #   index in $shadow, once git has checked them, and files refuses by itself a path with a part that is
 #   empty, ., .. or a form of .git. What is left:
-#   - Reads go by path. A git directory swapped for a symlink after the checks below, symlinks below
-#     objects/ or refs/, or an objects/info/alternates can make git read another repo. So the files of
-#     a commit there can land in the new worktree, where agents can read them, also when the sandbox
-#     hides that repo from them. That repo is not written. A FIFO planted where git reads, such as at
+#   - Reads go by path. These can make git read another repo: a git directory, or its objects/, refs/,
+#     info/, packed-refs or shallow, swapped for a symlink after the checks below; symlinks below
+#     objects/, refs/ or info/; an objects/info/alternates. Where git reads that repo's objects, the
+#     files of a commit there can land in the new worktree, where agents can read them, also when the
+#     sandbox hides that repo from them. That repo is not written. A FIFO planted where git reads, such as at
 #     the HEAD of another worktree's entry, or put in place of a file between its type check and its copy
 #     into $shadow, can make the command wait until it is killed. A SIGTERM
 #     waits for the git below it to end. Killing that git in an add that waits at such a HEAD ends the
@@ -191,8 +193,10 @@ files() {
       my @now = lstat $n;
       @now && $made[0] == $now[0] && $made[1] == $now[1] or die "$n was swapped\n";
     }
-    # whether git takes no path with this part, its protectHFS and protectNTFS on: HFS+ skips the characters
-    # removed here, and to NTFS a backslash ends a part, a colon a name, and dots and spaces at its end go
+    # whether git takes no path with this part, of whatever type, its protectHFS and protectNTFS on: HFS+
+    # skips the characters removed here, and to NTFS a backslash ends a part, a colon a name, and dots and
+    # spaces at its end go. Git also refuses a symlink named .gitmodules, or a form of it. This does not,
+    # since no file is written through a symlink here
     sub barred {
       my $part = shift;
       (my $hfs = $part) =~ s/\xe2\x80[\x8c-\x8f\xaa-\xae]|\xe2\x81[\xaa-\xaf]|\xef\xbb\xbf//g;
@@ -404,13 +408,16 @@ in_worktree() { # <worktree> <git args...>: git inside it, once entered and chec
 
 # --- add ---------------------------------------------------------------------------------------------
 fill() { # <sha>: writes its files into $path and releases the lock of $admin
-  local err
+  local err remedy="run the same add again"
   # with protectHFS and protectNTFS on, read-tree refuses a path through .git or .. and puts the rest in
   # the index in $shadow. The files come from that list, never from the tree again: agents can swap its objects.
   err=$(in_worktree "$path" read-tree "$1" 2>&1) || fail "$err"
-  err=$(files fill "$path" 2>&1) || fail "$path is half made: $err; run the same add again"
+  err=$(files fill "$path" 2>&1) || {
+    case $err in *": git takes no such path") remedy="no add of commit $1 can finish it" ;; esac
+    fail "$path is half made: $err; $remedy"
+  }
   in_worktree "$path" update-index -q --refresh >/dev/null 2>&1   # only saves later git calls a re-read
-  err=$(files finish "$admin" "$shadow/index" 2>&1) || fail "$path is half made: $err; run the same add again"
+  err=$(files finish "$admin" "$shadow/index" 2>&1) || fail "$path is half made: $err; $remedy"
 }
 # fails where git would not check $branch out in a new worktree, such as one checked out or being
 # rebased in another. Git decides, by making a worktree in $shadow, where the branch is a ref of its own.
