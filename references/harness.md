@@ -177,34 +177,52 @@ harness creates the worktree under `.claude/worktrees/agent-<id>/` on a branch n
 working directory, so the brief carries no paths and the subagent runs plain commands with
 no `cd`. The harness removes it again if the subagent changed nothing.
 
-Fall back to a hand-rolled `git worktree add .worktrees/<task-slug> -b task/<task-slug>`
+Fall back to a hand-rolled worktree at `<owner>/.worktrees/<task-slug>` on
+`task/<task-slug>`, made with `workflow-worktree add <owner> task <task-slug> <branch>`,
 only when `isolation` is unavailable or the brief says `worktree route: hand-rolled` (a
 spawned `/dev:implement-task`'s task orchestrator, whose owner is a worktree: an isolation
 worktree lies outside the owner, where the orchestration doc's Cut-off probe does not
 look). On that route the brief gives the subagent its absolute worktree path, and the
 subagent reaches it with `git -C <path>` and absolute file paths. A branch update
 (`/dev:implement-task`'s "Branch update") takes this route too, typed or spawned.
-Removing a worktree keeps its `task/<task-slug>` branch, so on a later run `-b` fails
-with "branch already exists": run `git worktree prune` (with the sandbox disabled unless the
-paragraph below says it need not be), then re-add it without `-b`
-(`git worktree add .worktrees/<task-slug> task/<task-slug>`).
+Removing a worktree keeps its `task/<task-slug>` branch. On a later run the same add checks
+that branch out as it is, and reuses a worktree already there on it; where the directory was
+deleted but is still registered, `workflow-worktree prune <owner>` goes first.
 
-`git worktree remove` and `git worktree prune` run with the sandbox disabled, because
-the sandbox denies deletes under the git common directory's `worktrees/` unless that
-directory lies under a path the session may write; where it does, both run plain. The
-directory is where `git rev-parse --path-format=absolute --git-common-dir` says, which is
-not under the checkout when `.git` is a file. Inside the sandbox a denied remove or prune
-fails with `Operation not permitted` (or `could not lock config file <path>/config`, the
-common directory's) and leaves the worktree registered, which is not a git error; a
-failure outside the sandbox is real, and so is one in a plain run where that directory
-lies under a path the session may write, since the sandbox denies nothing there. A doc
-that tells an agent to remove or prune a worktree cites this rule in those words, "unless
-the harness doc's Worktrees says it need not be", and leaves the reason here.
+**Worktree command.** Every worktree the workflow makes, removes or prunes itself goes
+through the plugin's `workflow-worktree`, called by its bare name, never through git's own
+worktree commands (dev-god2):
 
-Either way the worktree starts on the wrong base: the harness branches from
+- `workflow-worktree add <owner> <kind> <id> <start>` prints `made <path>` or
+  `reused <path>`. The kind sets the path and the branch: `backlog` is
+  `<owner>/.worktrees/backlog-<id>` on `feat/<id>`, `task` is
+  `<owner>/.worktrees/<id>` on `task/<id>`, `agent` is
+  `<owner>/.claude/worktrees/agent-<id>` on `worktree-agent-<id>`, and `owed` is
+  `<owner>/.worktrees/owed-<id>` detached at the full SHA `<start>`. A branch that exists is
+  checked out as it is. A missing one is made from `<start>`, a local branch, a
+  remote-tracking branch such as `origin/main` or a full SHA, with no upstream; `-` as
+  `<start>` makes none and refuses, and is the only `<start>` the kind `agent` takes.
+- `workflow-worktree remove <owner> <path>` prints `removed <path>` and keeps the branch.
+  `<owner>` is the checkout whose `.worktrees/` or `.claude/worktrees/` holds the path. It
+  refuses a worktree with uncommitted changes, a locked one, one that holds another worktree
+  or a submodule, and one whose path and branch are not the workflow's.
+- `workflow-worktree prune <owner>` drops the unlocked entries whose directory is gone.
+
+Exit 1 with `error: <text>` is a failure of git or the file system, exit 2 with
+`refused: <reason>` a refusal; both are real, so the line is reported and the call is not
+rerun with the sandbox disabled. Two have a next step. An `add` cut off or failed while it
+wrote the files leaves the worktree locked, and the same `add` finishes it. A refusal that
+names `/dev:setup` means the command ran inside the sandbox, which denies the writes it
+needs: the machine lacks the setup baseline's `workflow-worktree` entries, so stop and
+report that. Each call is its own plain Bash call, never part of a compound one, since the
+baseline's entries are written for the plain call. Files are written as committed, so a file
+kept in Git LFS is left as its pointer.
+
+Either way the worktree may start on the wrong base: the harness branches from
 `origin/<default-branch>` (unless the repo sets `worktree.baseRef: "head"`), and a
-hand-rolled one from whatever was checked out. The subagent's first act is to reset onto the
-integration branch tip with `git reset --keep <branch>`, the command the task orchestrator's step 2 names.
+hand-rolled one on a branch an earlier run left is at that run's tip. The subagent's first
+act is to reset onto the integration branch tip with `git reset --keep <branch>`, the
+command the task orchestrator's step 2 names.
 
 **Literal paths.** Inside a harness worktree, a guard checks each `git` and `bd` call
 against the worktree and refuses one whose path comes from a shell variable or sits in a
@@ -264,7 +282,7 @@ rather than treating the call as failed, or reach for `jq` when the input is JSO
 
 **Nothing else goes under `/tmp` or the inherited `$TMPDIR`.** A subagent's file-edit
 permissions are scoped to the session's working directories, so a worktree there
-`git worktree add`s fine and then every Write inside it is denied. It looks like a
+can be made and then every Write inside it is denied. It looks like a
 permissions bug on the path, not a location mistake. The same goes for a file handed to a command that may run outside the sandbox
 (`gh pr edit --body-file`): the sandboxed and unsandboxed runs see
 different `$TMPDIR`s, so the file is written under `.spec-notes/` or the command fails with

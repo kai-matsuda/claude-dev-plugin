@@ -56,14 +56,18 @@ Run it from the repo root; the flag loads that checkout in place of the installe
 - `/dev:setup-repo` once per repo: records the Jira project key in the repo's
   `CLAUDE.md`, initialises beads, and lays out `GLOSSARY.md` and `docs/adr/`.
 
-The baseline settings are org-neutral, apart from one sandbox exclusion and one permission allow
-that let the plugin's own `forge-wait` command (shipped in the plugin's `bin/`, called by its bare
-name where `skills/setup/SKILL.md` says it resolves; the rules name it bare, with five `*` for its
-arguments, and are pasted once, valid across plugin updates), run unsandboxed and
-without a prompt; `forge-wait` refuses arguments of the wrong shape, and
-`skills/setup/SKILL.md` states what the rule does and does not match. Toolchain, registry and
-forge-CLI entries are yours to add; the lines below are examples only, not part of the plugin,
-so replace them with the ones your machine uses:
+The baseline settings are org-neutral, apart from the sandbox exclusions and permission
+allows of two plugin commands. The first pair lets the plugin's own `forge-wait` command
+(shipped in the plugin's `bin/`, called by its bare name where `skills/setup/SKILL.md` says
+it resolves; the rules name it bare, with five `*` for its arguments, and are pasted once,
+valid across plugin updates) run unsandboxed and without a prompt; `forge-wait` refuses
+arguments of the wrong shape, and `skills/setup/SKILL.md` states what the rule does and does
+not match. Three more pairs do the same for `workflow-worktree`, which makes, removes and
+prunes the workflow's worktrees and refuses any other path or branch. Leave the pairs of
+both commands out where the plugin runs from a checkout agents can edit, such as under
+`claude --plugin-dir .`: an agent could rewrite the script that then runs unsandboxed.
+Toolchain, registry and forge-CLI entries are yours to add; the lines below are examples
+only, not part of the plugin, so replace them with the ones your machine uses:
 
 ```json
 {

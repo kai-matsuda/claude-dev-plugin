@@ -19,9 +19,9 @@ edits `~/.claude` or any file outside the repo it runs in, and the check itself 
    `hook.committrailers.command` with the command those lines set; stale and missing leave the exit
    code alone, and the owner pastes the lines again to clear them. It also reads
    `~/.claude/settings.json` and prints one `missing:` line per baseline `sandbox.excludedCommands`
-   entry and per baseline `forge-wait` allow entry the file lacks (exact match), so an owner whose
-   sandboxed push fails sees which exclusion is not merged; an absent or unreadable file is a
-   `confirm:` line (also when `jq` is absent), and neither leaves the exit code changed; an
+   entry and per baseline `forge-wait` or `workflow-worktree` allow entry the file lacks
+   (exact match), so an owner whose sandboxed push fails sees which exclusion is not merged;
+   an absent or unreadable file is a `confirm:` line (also when `jq` is absent), and neither leaves the exit code changed; an
    empty file or one holding `null` is readable with no entries, so every compared entry is
    `missing:`. When any such line is printed and no prerequisite is missing, the output's last
    line says how many entries are not merged (a missing prerequisite exits 1 before that line). The Atlassian MCP is `present:` only when `~/.claude.json`
@@ -58,10 +58,10 @@ edits `~/.claude` or any file outside the repo it runs in, and the check itself 
    line, to compare the file with the snippet.
 4. Finish with `/dev:setup-repo` as the next step, per repo.
 
-The baseline is org-neutral apart from one rule pair: it denies reads of secret files, asks
-before destructive git and `bd dolt push`, allows `bd`, and enables the sandbox with the beads
+The baseline is org-neutral apart from the rule pairs of two plugin commands, `forge-wait`
+and `workflow-worktree`: it denies reads of secret files, asks before destructive git and `bd dolt push`, allows `bd`, and enables the sandbox with the beads
 and Dolt directories writable and push, fetch and pull excluded. `~/.config/bd` is writable too,
-because `bd` writes its user-level config there. The pair is plugin-specific: the plugin's own
+because `bd` writes its user-level config there. The `forge-wait` pair: the plugin's own
 `forge-wait`, the script the plugin ships in its `bin/` directory, run with its five arguments,
 is both excluded from the sandbox (`sandbox.excludedCommands`) and allowed
 (`permissions.allow`). Claude Code puts a plugin's `bin/` on the Bash tool's `PATH` while the
@@ -100,6 +100,40 @@ version, and the probe is run again with it before the pair is trusted.
 bounds what the script does with its own five arguments but not what follows an `&&` after them.
 Before the owner pastes the printed pair no machine has it, so the plain run is still rerun with
 the sandbox disabled. After it is pasted it holds across plugin updates, and a fork installed
-under another marketplace name or a `--plugin-dir` checkout is covered while it is the enabled
-plugin whose `bin/` is on `PATH`. Toolchain, registry and forge-CLI entries are the owner's own to
-add.
+under another marketplace name is covered while it is the enabled plugin whose `bin/` is on
+`PATH`.
+
+`workflow-worktree` makes, removes and prunes the workflow's worktrees (dev-god2). Its three
+pairs are `workflow-worktree add * * * *`, `workflow-worktree remove * *` and
+`workflow-worktree prune *`, one `*` per argument, and what is said above of the
+`forge-wait` pair's bare name, `PATH` and missing words holds for them. It has to run
+outside the sandbox because the sandbox denies writes under the git common directory's
+`worktrees/`. Without the pairs it refuses (exit 2) and names this setup, since in the
+sandbox it cannot write its private directory in the home directory; merging the pairs is
+the fix, not an unsandboxed rerun. The baseline exempts neither `git worktree` itself, which
+checks files out to any path and runs the repo's hooks and filters, nor writes to
+`.git/worktrees`, with which a sandboxed command could redirect a later git call.
+The command is safe by what it refuses, listed in its header: any path or branch but the
+workflow's, any extra option, and an owner whose git directory it cannot trust. It obeys no
+git config of the repo, so no hook, filter or fsmonitor runs, and a file kept in Git LFS is
+left as its pointer. Its guarantees rest on the home directory staying closed to sandboxed
+writes: do not add `~` itself to `sandbox.filesystem.allowWrite`.
+A compound command carrying it is open in the same way as for `forge-wait`, and sooner: to a
+matcher that does not split, `workflow-worktree prune *` matches
+`workflow-worktree prune x && other`, and `other` would then run outside the sandbox with no
+prompt. The command's own refusals do not reach what follows an `&&`, `;` or `|`. These
+pairs are unprobed on any Claude Code version: before trusting them, run
+`workflow-worktree prune <owner> && touch ~/probe` from a session and check that it prompts
+or that the `touch` is denied. The workflow calls the command alone, never in a compound
+command, since a matcher that does split would leave such a call in the sandbox.
+
+Do not merge the `forge-wait` and `workflow-worktree` pairs where the plugin runs from a
+checkout that agents can edit, such as under `claude --plugin-dir .`, and take them out for
+such a session when they are merged. The rules name a command, not a file: there the `bin/`
+on `PATH` is the checkout's own, a sandboxed agent can rewrite the script, and its next call
+runs the rewritten one outside the sandbox with no prompt. An installed plugin's copy lies
+in `~/.claude/plugins`, which the sandbox keeps agents from writing. In a session without the
+pairs, the person runs the worktree command from a terminal or approves each call with the
+sandbox disabled.
+
+Toolchain, registry and forge-CLI entries are the owner's own to add.

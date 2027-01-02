@@ -2,7 +2,10 @@
   "permissions": {
     "allow": [
       "Bash(bd *)",
-      "Bash(forge-wait * * * * *)"
+      "Bash(forge-wait * * * * *)",
+      "Bash(workflow-worktree add * * * *)",
+      "Bash(workflow-worktree remove * *)",
+      "Bash(workflow-worktree prune *)"
     ],
     "ask": [
       "Bash(git reset --hard*)",
@@ -51,7 +54,10 @@
       "git -C * pull*",
       "bd dolt push*",
       "bd dolt pull*",
-      "forge-wait * * * * *"
+      "forge-wait * * * * *",
+      "workflow-worktree add * * * *",
+      "workflow-worktree remove * *",
+      "workflow-worktree prune *"
     ],
     "filesystem": {
       "allowWrite": [

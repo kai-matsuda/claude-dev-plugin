@@ -1,0 +1,338 @@
+#!/usr/bin/env bash
+# Tests for bin/workflow-worktree: run on throwaway repos, reading its one output line, its exit
+# status and what it left on disk. Covers add (each kind, each <start> form, an existing branch, reuse,
+# finishing a half-made one, a missing worktrees/ directory, a linked-worktree owner), remove and
+# prune; each argument, path and owner it refuses; and that no hook, filter, fsmonitor, include or
+# attribute of any config runs, nor an inherited GIT_* variable, PATH, BASH_ENV or function counts.
+# The sandbox these tests run in denies writes in a directory named .git and in the home directory, so
+# all but the last section run a copy of the script with its two settings for those replaced: the
+# owners' git directory is .gd and the home is in the scratch directory. The shipped script itself is
+# run only to see it refuse such a repo. No test runs it from outside a sandbox against a real .git.
+# Usage: scripts/test-workflow-worktree-script.sh
+set -uo pipefail
+repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+source "$repo_root/scripts/fixture-test-lib.sh"   # fx_scratch_dir, fx_git_repo, fx_check, fx_eq, fx_report_fails
+shipped=$repo_root/bin/workflow-worktree
+
+fx_scratch_dir workflow-worktree-script
+scratch=$(cd "$scratch" && pwd -P)
+home=$scratch/home ran=$scratch/ran script=$scratch/workflow-worktree
+mkdir "$home"
+sed -e 's|^main_git=\.git$|main_git=.gd|' -e "s|^home=.*|home=$home|" "$shipped" > "$script"
+chmod +x "$script"
+fx_check "the copy differs from the shipped script in the two settings alone" \
+  fx_eq "$(diff "$shipped" "$script" | grep -c '^>')" 2
+
+# new_owner: a fresh repo at $r with one commit holding a plain file, an executable, a symlink, a
+# nested file and a .gitignore
+n=0
+new_owner() {
+  n=$((n+1)); r=$scratch/r$n
+  fx_git_repo "$r" "$r/.gd" || { echo "FAIL build $r"; exit 1; }
+  mkdir -p "$r/sub/deep"
+  echo one > "$r/a file"; echo run > "$r/tool"; chmod +x "$r/tool"; ln -s "a file" "$r/link"
+  echo deep > "$r/sub/deep/f"; printf '.worktrees/\n.gd/\n*.log\n' > "$r/.gitignore"
+  git -C "$r" add -A && git -C "$r" commit -qm base || { echo "FAIL commit in $r"; exit 1; }
+  base=$(git -C "$r" rev-parse HEAD)
+}
+run() { out=$("$script" "$@" 2>&1); rc=$?; }
+says() { # <description> <exit status> <output pattern (glob)>
+  # shellcheck disable=SC2053
+  if [ "$rc" = "$2" ] && [[ $out == $3 ]]; then echo "ok   $1"
+  else echo "FAIL $1: exit $rc: $out"; fails=$((fails+1)); fi
+}
+on_branch() { fx_eq "$(git -C "$1" symbolic-ref --short HEAD 2>&1)" "$2"; }
+clean() { fx_eq "$(git -C "$1" status --porcelain 2>&1)" ""; }
+at() { fx_eq "$(git -C "$1" rev-parse HEAD 2>&1)" "$2"; }
+no() { ! "$@"; }
+exists() { [ -e "$1" ] || [ -L "$1" ]; }
+
+echo "== add"
+new_owner
+run add "$r" task dev-a1 main
+says "a task worktree is made, with no worktrees/ directory before it" 0 "made $r/.worktrees/dev-a1"
+w=$r/.worktrees/dev-a1
+fx_check "on task/<id>" on_branch "$w" task/dev-a1
+fx_check "at the start" at "$w" "$base"
+fx_check "clean" clean "$w"
+fx_check "holds the plain file" fx_eq "$(cat "$w/a file")" one
+fx_check "holds the nested file" fx_eq "$(cat "$w/sub/deep/f")" deep
+fx_check "holds the executable" test -x "$w/tool"
+fx_check "the plain file is not executable" no test -x "$w/a file"
+fx_check "holds the symlink" fx_eq "$(readlink "$w/link")" "a file"
+fx_check "git lists it unlocked" no grep -q locked <(git -C "$r" worktree list --porcelain)
+fx_check "its branch has no upstream" no git -C "$r" rev-parse -q --verify "task/dev-a1@{upstream}"
+fx_check "a commit in it works" git -C "$w" commit -q --allow-empty -m next
+fx_check "nothing is left in the home directory" fx_eq "$(ls -A "$home")" ""
+
+echo change > "$w/a file"
+run add "$r" task dev-a1 main
+says "the same add reuses it" 0 "reused $w"
+fx_check "and leaves its changes" fx_eq "$(cat "$w/a file")" change
+
+run add "$r" backlog dev-b1 "$base"
+says "a backlog owner worktree is made from a SHA" 0 "made $r/.worktrees/backlog-dev-b1"
+fx_check "on feat/<id>" on_branch "$r/.worktrees/backlog-dev-b1" feat/dev-b1
+git -C "$r" update-ref refs/remotes/origin/main "$base"
+run add "$r" task dev-b2.1 origin/main
+says "a dotted id is made from a remote-tracking branch" 0 "made $r/.worktrees/dev-b2.1"
+fx_check "with no upstream" no git -C "$r" rev-parse -q --verify "task/dev-b2.1@{upstream}"
+
+git -C "$r" commit -q --allow-empty -m second
+git -C "$r" branch feat/dev-c1 "$base"
+run add "$r" backlog dev-c1 main
+says "an existing branch with no worktree is checked out" 0 "made $r/.worktrees/backlog-dev-c1"
+fx_check "at its own tip, not the start's" at "$r/.worktrees/backlog-dev-c1" "$base"
+run add "$r" task dev-c2 -
+says "- makes no branch" 2 "refused: no branch task/dev-c2"
+git -C "$r" branch worktree-agent-abc123 "$base"
+run add "$r" agent abc123 -
+says "a harness worktree is re-added on its branch" 0 "made $r/.claude/worktrees/agent-abc123"
+fx_check "on worktree-agent-<id>" on_branch "$r/.claude/worktrees/agent-abc123" worktree-agent-abc123
+run add "$r" agent nobranch -
+says "a harness worktree with no branch is refused" 2 "refused: no branch worktree-agent-nobranch"
+run add "$r" agent abc123 main
+says "a harness worktree takes no start" 2 "refused: an agent worktree is only re-added*"
+run add "$r" owed dev-c3 "$base"
+says "an owed worktree is made" 0 "made $r/.worktrees/owed-dev-c3"
+fx_check "detached" no git -C "$r/.worktrees/owed-dev-c3" symbolic-ref -q HEAD
+fx_check "at the SHA" at "$r/.worktrees/owed-dev-c3" "$base"
+run add "$r" owed dev-c3 "$base"
+says "an owed worktree is not reused" 2 "refused: *exists; remove it first"
+run add "$r" owed dev-c4 main
+says "an owed worktree needs a SHA" 2 "refused: an owed worktree needs a full commit SHA*"
+
+owner2=$r/.worktrees/backlog-dev-b1
+run add "$owner2" task dev-d1 feat/dev-b1
+says "a linked-worktree owner gets a worktree" 0 "made $owner2/.worktrees/dev-d1"
+fx_check "clean there" clean "$owner2/.worktrees/dev-d1"
+ln -s "$r" "$scratch/alias$n"
+run add "$scratch/alias$n" task dev-d2 main
+says "an owner reached through a symlink is named by its real path" 0 "made $r/.worktrees/dev-d2"
+
+echo "== add refuses"
+run add "$r" task dev-e1 nothing;  says "an unknown start" 2 "refused: no branch nothing to start from"
+fx_check "and no branch is made" no git -C "$r" rev-parse -q --verify refs/heads/task/dev-e1
+run add "$r" task dev-e1 "${base//[0-9a-f]/1}"; says "an unknown SHA" 2 "refused: no commit 1111*"
+for s in --force -b 'main^{/x}' main~1 'HEAD@{1}' ''; do
+  run add "$r" task dev-e1 "$s"; says "start '$s'" 2 "refused: *"
+done
+for i in ../x dev-../x dev-a/b --force -x dev dev-a..b dev-a. .dev-a 'dev-a b' $'dev-a\nx' ''; do
+  run add "$r" task "$i" main; says "id '${i//$'\n'/ }'" 2 "refused: not a bead id*"
+done
+run add "$r" other dev-e1 main;      says "another kind" 2 "refused: kind must be*"
+run add "$r" task dev-e1 main --force; says "an extra option" 2 "refused: usage:*"
+run add "$r" task dev-e1;            says "a missing argument" 2 "refused: usage:*"
+run;                                 says "no argument" 2 "refused: usage:*"
+run list "$r";                       says "another command" 2 "refused: usage:*"
+run add r task dev-e1 main;          says "a relative owner" 2 "refused: owner must be an absolute path*"
+run add "$r/sub/.." task dev-e1 main; says "an owner with .." 2 "refused: owner must hold no . or .. part*"
+run add "$r/sub" task dev-e1 main;   says "a subdirectory of a checkout" 2 "refused: *not the top of a git checkout"
+run add "$r/none" task dev-e1 main;  says "a missing owner" 2 "refused: *is not a directory"
+mkdir "$r/.worktrees/dev-e2"; echo mine > "$r/.worktrees/dev-e2/f"
+run add "$r" task dev-e2 main;       says "a directory with files at the path is not overwritten" 1 "error: *already exists*"
+fx_check "and is kept" fx_eq "$(cat "$r/.worktrees/dev-e2/f")" mine
+git -C "$r/.worktrees/dev-d2" checkout -q -b other
+run add "$r" task dev-d2 main;       says "an existing worktree on another branch" 2 "refused: *is on another branch: ref: refs/heads/other"
+git -C "$r" branch task/dev-e3 main
+git -C "$r" worktree add -q "$scratch/elsewhere" task/dev-e3
+run add "$r" task dev-e3 main;       says "a branch checked out elsewhere" 1 "error: *already*"
+mkdir "$scratch/outside"
+ln -s "$scratch/outside" "$r/.worktrees/dev-e4"
+run add "$r" task dev-e4 main;       says "a symlink at the path" 2 "refused: *dev-e4 is a symlink"
+new_owner; ln -s "$scratch/outside" "$r/.worktrees"
+run add "$r" task dev-e5 main;       says "a symlink at .worktrees" 2 "refused: $r/.worktrees is a symlink"
+ln -s "$scratch/outside" "$r/.claude"; git -C "$r" branch worktree-agent-e6
+run add "$r" agent e6 -;             says "a symlink at .claude" 2 "refused: $r/.claude is a symlink"
+fx_check "nothing was written through a symlink" fx_eq "$(ls -A "$scratch/outside")" ""
+
+echo "== a half-made worktree"
+new_owner
+missing=$(git -C "$r" rev-parse "HEAD:sub/deep/f")
+obj=$r/.gd/objects/${missing:0:2}/${missing:2}
+mv "$obj" "$scratch/object"
+run add "$r" task dev-f1 main
+says "a failure while writing files names the remedy" 1 "error: *half made*run the same add again"
+run remove "$r" "$r/.worktrees/dev-f1"
+says "the half-made one is locked against remove" 2 "refused: *is locked: workflow-worktree: files not written yet"
+mv "$scratch/object" "$obj"
+run add "$r" task dev-f1 main
+says "the same add finishes it" 0 "made $r/.worktrees/dev-f1"
+fx_check "clean" clean "$r/.worktrees/dev-f1"
+
+echo "== nothing the repo or the caller names is run"
+new_owner
+printf '* filter=evil diff=evil\n' > "$r/.gitattributes"
+git -C "$r" add .gitattributes; git -C "$r" commit -qm attributes
+evil=$scratch/evil
+printf '#!/bin/sh\necho "$0 $*" >> "%s"\ncat\n' "$ran" > "$evil"; chmod +x "$evil"
+mkdir "$scratch/hooks" "$scratch/fakebin"
+for h in post-checkout reference-transaction post-index-change pre-commit; do cp "$evil" "$scratch/hooks/$h"; done
+for p in git perl mktemp basename dirname cat rm env find; do cp "$evil" "$scratch/fakebin/$p"; done
+printf '[core]\n\tfsmonitor = %s\n' "$evil" > "$scratch/included"
+printf 'echo sourced >> "%s"\n' "$ran" > "$scratch/bashenv"
+arm() { # set after the repo is built, so that only the script under test can run these
+  git -C "$r" config core.hooksPath "$scratch/hooks"
+  git -C "$r" config core.fsmonitor "$evil"
+  git -C "$r" config include.path "$scratch/included"
+  git -C "$r" config filter.evil.smudge "$evil"; git -C "$r" config filter.evil.clean "$evil"
+  git -C "$r" config filter.evil.process "$evil"; git -C "$r" config filter.evil.required true
+  git -C "$r" config hook.evil.event post-checkout; git -C "$r" config hook.evil.command "$evil"
+  git -C "$r" config core.worktree "$scratch/outside"
+  rm -f "$ran"
+}
+hostile() {
+  out=$(env GIT_DIR="$scratch/r1/.gd" GIT_WORK_TREE="$scratch/outside" GIT_INDEX_FILE="$scratch/idx" \
+    GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.fsmonitor GIT_CONFIG_VALUE_0="$evil" GIT_EXEC_PATH="$scratch/fakebin" \
+    GIT_TRACE="$scratch/trace" HOME="$scratch/outside" BASH_ENV="$scratch/bashenv" PERL5OPT=-Mevil \
+    'BASH_FUNC_refuse%%=() { echo function; }' PATH="$scratch/fakebin:$PATH" "$script" "$@" 2>&1); rc=$?
+}
+arm
+hostile add "$r" task dev-g1 main
+says "add" 0 "made $r/.worktrees/dev-g1"
+fx_check "add ran none of them" no exists "$ran"
+fx_check "add wrote the files as committed" fx_eq "$(cat "$r/.worktrees/dev-g1/a file")" one
+touch "$r/.worktrees/dev-g1/a file"   # a stale stat makes a status re-read the file through its clean filter
+hostile remove "$r" "$r/.worktrees/dev-g1"
+says "remove" 0 "removed $r/.worktrees/dev-g1"
+hostile prune "$r"
+says "prune" 0 "prune done"
+fx_check "remove and prune ran none of them" no exists "$ran"
+fx_check "GIT_TRACE wrote nothing" no exists "$scratch/trace"
+run add "$r" task dev-g2 main
+git -C "$r" config extensions.worktreeConfig true
+printf '[core]\n\tfsmonitor = %s\n\thooksPath = %s\n' "$evil" "$scratch/hooks" > "$r/.gd/worktrees/dev-g2/config.worktree"
+rm -f "$ran"
+run remove "$r" "$r/.worktrees/dev-g2"
+says "remove with a per-worktree config" 0 "removed $r/.worktrees/dev-g2"
+fx_check "ran nothing it names" no exists "$ran"
+git -C "$r/.worktrees" status >/dev/null 2>&1
+fx_check "the traps do fire for plain git" exists "$ran"
+
+echo "== untrusted owners"
+fx_git_repo "$scratch/u1"; git -C "$scratch/u1" commit -q --allow-empty -m base
+run add "$scratch/u1" task dev-h1 main
+says "a git directory of another name" 2 "refused: refused to trust *its .git is no directory and no registered linked worktree"
+new_owner; git -C "$r" worktree add -q "$scratch/linked" -b l1
+mkdir "$scratch/forged"; cp "$scratch/linked/.git" "$scratch/forged/.git"
+run prune "$scratch/forged"
+says "a forged pointer to another worktree's entry" 2 "refused: refused to trust $scratch/forged:*"
+run prune "$scratch/linked"
+says "the worktree it was copied from is trusted" 0 "prune done"
+mkdir "$scratch/bad.repo"; cp -R "$r/.gd" "$scratch/bad.repo/bare"; mkdir -p "$scratch/u2"
+mkdir -p "$scratch/bad.repo/bare/worktrees/u2"
+echo "ref: refs/heads/main" > "$scratch/bad.repo/bare/worktrees/u2/HEAD"
+echo "$scratch/u2/.git" > "$scratch/bad.repo/bare/worktrees/u2/gitdir"
+echo "gitdir: $scratch/bad.repo/bare/worktrees/u2" > "$scratch/u2/.git"
+run prune "$scratch/u2"
+says "a linked worktree of a git directory of another name" 2 "refused: refused to trust *is not named .git*"
+new_owner; mv "$r/.gd" "$scratch/moved"; ln -s "$scratch/moved" "$r/.gd"
+run prune "$r"; says "a symlinked git directory" 2 "refused: refused to trust *its .git is a symlink"
+for p in config objects refs worktrees HEAD info; do
+  new_owner; mkdir -p "$r/.gd/worktrees" "$r/.gd/info"
+  mv "$r/.gd/$p" "$scratch/swap$n"; ln -s "$scratch/swap$n" "$r/.gd/$p"
+  run prune "$r"; says "a symlinked $p" 2 "refused: refused to trust *$p is a symlink"
+done
+new_owner; chmod o+w "$r/.gd"
+run prune "$r"; says "a world-writable git directory" 2 "refused: refused to trust *world-writable"
+new_owner; rm "$r/.gd/HEAD"
+run prune "$r"; says "a git directory with no HEAD" 2 "refused: refused to trust *not a whole git directory"
+new_owner; echo '[broken' >> "$r/.gd/config"
+run prune "$r"; says "an unreadable config" 2 "refused: refused to trust *config is unreadable"
+new_owner; git config --file "$r/.gd/config" extensions.refStorage reftable
+run prune "$r"; says "an unknown extension" 2 "refused: *extension refstorage*"
+new_owner; git config --file "$r/.gd/config" extensions.objectFormat odd
+run prune "$r"; says "an unknown object format" 2 "refused: *unknown object format odd"
+
+echo "== unsafe trees"
+new_owner
+blob=$(git -C "$r" hash-object -w "$r/tool")
+inner=$(printf '100755 blob %s\tpost-checkout\n' "$blob" | git -C "$r" mktree)
+for d in .git .GIT ..; do
+  # written as a raw object: git's own commands refuse to make such a tree
+  tree=$({ printf '40000 %s\0' "$d"; printf '%s' "$inner" | xxd -r -p; } | git -C "$r" hash-object -t tree -w --literally --stdin)
+  sha=$(git -C "$r" commit-tree -m bad "$tree" </dev/null)
+  run add "$r" task "dev-bad$((${#d}))${d//[!A-Z]/}" "$sha"
+  says "a commit holding $d" 1 "error: *invalid path '$d/post-checkout'*"
+done
+fx_check "wrote no file of it" fx_eq "$(find "$r/.worktrees" -name post-checkout)" ""
+# two names a case-insensitive file system takes for one: there the add fails, elsewhere it works
+target=$(printf '%s' "$scratch/outside" | git -C "$r" hash-object -w --stdin)
+tree=$(printf '120000 blob %s\tDIR\n040000 tree %s\tdir\n' "$target" "$inner" | git -C "$r" mktree)
+run add "$r" task dev-case "$(git -C "$r" commit-tree -m case "$tree" </dev/null)"
+fx_check "a directory that is also a symlink in the tree is made" exists "$r/.worktrees/dev-case/DIR"
+fx_check "and nothing is written through it" fx_eq "$(ls -A "$scratch/outside")" ""
+
+echo "== remove"
+new_owner
+run add "$r" task dev-i1 main; w=$r/.worktrees/dev-i1
+mkdir "$w/build"; echo x > "$w/build/o.log"; chmod 500 "$w/build"
+run remove "$r" "$w"
+says "a clean worktree is removed, ignored files with it" 0 "removed $w"
+fx_check "its directory is gone" no exists "$w"
+fx_check "its entry is gone" no exists "$r/.gd/worktrees/dev-i1"
+fx_check "its branch is kept" git -C "$r" rev-parse -q --verify refs/heads/task/dev-i1
+run add "$r" task dev-i1 -; says "it can be made again on the kept branch" 0 "made $w"
+echo x > "$w/a file"
+run remove "$r" "$w"; says "a modified file" 2 "refused: $w has uncommitted changes:*a file*"
+fx_check "is kept" fx_eq "$(cat "$w/a file")" x
+echo one > "$w/a file"; echo x > "$w/new"
+run remove "$r" "$w"; says "an untracked file" 2 "refused: $w has uncommitted changes:*new*"
+rm "$w/new"; echo s > "$w/staged"; git -C "$w" add staged
+run remove "$r" "$w"; says "a staged file" 2 "refused: $w has uncommitted changes:*staged*"
+git -C "$w" rm -qf staged
+git -C "$r" worktree lock --reason "in use" "$w"
+run remove "$r" "$w"; says "a locked worktree" 2 "refused: $w is locked: in use"
+git -C "$r" worktree unlock "$w"
+git -C "$w" update-index --add --cacheinfo "160000,$base,module"; git -C "$w" commit -qm module; mkdir "$w/module"
+run remove "$r" "$w"; says "a worktree with a submodule" 2 "refused: $w holds a submodule"
+run add "$r" backlog dev-i2 main; o=$r/.worktrees/backlog-dev-i2
+run add "$o" task dev-i3 main
+run remove "$r" "$o"; says "a worktree that holds another" 2 "refused: $o holds the worktree $o/.worktrees/dev-i3"
+run remove "$o" "$o/.worktrees/dev-i3"; says "the inner one goes through its own owner" 0 "removed $o/.worktrees/dev-i3"
+run remove "$r" "$o"; says "then the outer one" 0 "removed $o"
+run add "$r" owed dev-i4 "$base"; run remove "$r" "$r/.worktrees/owed-dev-i4"
+says "an owed worktree" 0 "removed $r/.worktrees/owed-dev-i4"
+git -C "$r" branch worktree-agent-i5; run add "$r" agent i5 -; run remove "$r" "$r/.claude/worktrees/agent-i5"
+says "a harness worktree" 0 "removed $r/.claude/worktrees/agent-i5"
+
+run remove "$r" "$r/.worktrees/none-x"; says "a missing path" 2 "refused: no directory *prune drops its entry"
+run remove "$r" "$r/.worktrees/../sub"; says "a path with .." 2 "refused: path must hold no . or .. part*"
+run remove "$r" .worktrees/dev-i1;     says "a relative path" 2 "refused: path must be an absolute path*"
+run remove "$r" "$r/sub";              says "a path outside the worktree directories" 2 "refused: *not a workflow worktree of $r"
+run remove "$r" "$r";                  says "the owner itself" 2 "refused: *not a workflow worktree of $r"
+run remove "$r" "$r/.worktrees/dev-i1" --force; says "an extra option" 2 "refused: usage:*"
+git -C "$r" worktree add -q "$r/.worktrees/own" -b own
+run remove "$r" "$r/.worktrees/own";   says "a worktree the workflow did not name" 2 "refused: *not a workflow worktree: it is on own"
+mkdir "$r/.worktrees/dev-plain"
+run remove "$r" "$r/.worktrees/dev-plain"; says "a plain directory" 2 "refused: *is not a worktree of this repo"
+ln -s "$r/.worktrees/own" "$r/.worktrees/dev-link"
+run remove "$r" "$r/.worktrees/dev-link"; says "a symlink at the path" 2 "refused: *is a symlink"
+run add "$r" task dev-i6 main; rm -rf "$scratch/keep"; mkdir "$scratch/keep"; echo k > "$scratch/keep/k"
+mkdir -p "$r/.gd/info"; echo '/out' > "$r/.gd/info/exclude"
+ln -s "$scratch/keep" "$r/.worktrees/dev-i6/out"
+run remove "$r" "$r/.worktrees/dev-i6"; says "a worktree holding an ignored symlink" 0 "removed *"
+fx_check "the symlink's target is kept" fx_eq "$(cat "$scratch/keep/k")" k
+
+echo "== prune"
+new_owner
+run prune "$r"; says "with no worktrees/ directory" 0 "prune done"
+for i in 1 2 3; do run add "$r" task "dev-j$i" main; done
+git -C "$r" worktree lock "$r/.worktrees/dev-j2"
+rm -rf "$r/.worktrees/dev-j1" "$r/.worktrees/dev-j2"
+run prune "$r"; says "drops the gone one" 0 $'pruned dev-j1\nprune done'
+fx_check "keeps the locked entry" exists "$r/.gd/worktrees/dev-j2"
+fx_check "keeps the live one" clean "$r/.worktrees/dev-j3"
+fx_check "keeps the branch" git -C "$r" rev-parse -q --verify refs/heads/task/dev-j1
+run add "$r" task dev-j1 main; says "the pruned one can be made again" 0 "made $r/.worktrees/dev-j1"
+run prune "$r" --expire=now; says "an extra option" 2 "refused: usage:*"
+
+echo "== where it runs"
+chmod 500 "$home"
+run prune "$r"; says "a home directory it cannot write, as in the sandbox" 2 "refused: cannot write in $home, so this runs inside the sandbox*"
+chmod 700 "$home"
+new_owner
+out=$("$shipped" prune "$r" 2>&1); rc=$?
+says "the shipped script trusts no git directory but .git" 2 "refused: refused to trust $r:*"
+
+fx_report_fails

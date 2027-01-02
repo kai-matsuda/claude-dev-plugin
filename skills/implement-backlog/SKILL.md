@@ -291,28 +291,22 @@ other joins them in this invocation.
    `origin`. One that fails means no task is spawned, since a stale base may lack a merged
    predecessor: once any agent substep 1 waits on has reported, end on step 7's whole report
    with the line `failed: fetch origin: <error>`, a stall. Then
-   `git -C <owner> worktree prune`, and per task:
+   `workflow-worktree prune <owner>` (the harness doc's Worktree command), and per task:
    - Remove a worktree an earlier run of the task left outside its owner worktree, with
-     `git -C <owner> worktree remove <path>`, which keeps the branch. It is an entry of
+     `workflow-worktree remove <holder> <path>`, which keeps the branch; `<holder>` is
+     `<path>` up to its last `/.worktrees/` or `/.claude/worktrees/`. It is an entry of
      `git -C <owner> worktree list --porcelain` on `task/<id>`, or on a
      `worktree-agent-<id>` branch whose commits beyond `feat/<id>` (or, without one, beyond
      the default branch) carry the task's `Bead:` trailer.
-   - A worktree already at that path and on `feat/<id>` is reused as it is.
-   - With a local `feat/<id>` branch, check it out:
-     `git -C <owner> worktree add <owner>/.worktrees/backlog-<id> feat/<id>`
-   - With `feat/<id>` only on `origin`, make the local branch from it, `<path>` being the
-     owner worktree's, as above, and `--no-track` as the harness doc's Branches from a
-     remote ref says:
-     `git -C <owner> worktree add --no-track -b feat/<id> <path> origin/feat/<id>`
-   - With neither, make it from the default branch, `<base>` being `origin/<default branch>`
-     or, with no `origin`, `<default branch>`:
-     `git -C <owner> worktree add --no-track -b feat/<id> <path> <base>`
+   - Make the owner worktree with `workflow-worktree add <owner> backlog <id> <start>`. It
+     reuses a worktree already at that path and on `feat/<id>`, and checks out a local
+     `feat/<id>` as it is. `<start>` is what a missing branch is made from, with no
+     upstream: `origin/feat/<id>` when `origin` has it, else `origin/<default branch>` or,
+     with no `origin`, `<default branch>`.
 
-   Every `worktree prune` and `worktree remove` of this skill runs with the sandbox
-   disabled, unless the harness doc's Worktrees says it need not be, and none with
-   `--force`. A task whose worktree git refuses to make or remove is not started: its line
-   is `failed: <id> <git's error>`, and a worktree git refused to remove goes on a
-   `worktrees:` line too, with that error as the reason. In a repo whose `.gitignore`
+   A task whose worktree the command fails or refuses to make or remove is not started: its
+   line is `failed: <id> <the command's line>`, and a worktree it did not remove goes on a
+   `worktrees:` line too, with that line as the reason. In a repo whose `.gitignore`
    lacks `/.worktrees/`, `git status` lists that directory until a started task's PR, which
    adds the line, has merged.
 3. **Spawn** everything left to start:
@@ -335,7 +329,8 @@ other joins them in this invocation.
 and the failed task's successors wait, since it is not delivered.
 
 - **Delivered**: the block has a `PR:` line, or `branch:` with no forge, and no `failed:`
-  line. The owner worktree is removed when it is clean, and its branch is kept. Clean is
+  line. The owner worktree is removed when it is clean, and its branch is kept, with
+  `workflow-worktree remove <owner> <owner>/.worktrees/backlog-<id>`. Clean is
   `git -C <worktree> status --porcelain --untracked-files=all` printing nothing and no other
   entry of `git -C <owner> worktree list --porcelain` lying inside it, since removing it
   would delete that one too. Otherwise it stays, on a `worktrees:` line.

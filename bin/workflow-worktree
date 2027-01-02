@@ -1,0 +1,366 @@
+#!/bin/bash -p
+# The workflow's worktrees (glossary: Worktree command) made, removed and pruned as one plain command, so
+# a narrow sandbox exemption can match it (dev-god2). It may run outside the sandbox on a repo that
+# sandboxed agents write to, so it is safe by what it refuses, and it runs nothing the repo names.
+# Usage: workflow-worktree add <owner> <kind> <id> <start>
+#          backlog  <owner>/.worktrees/backlog-<id> on feat/<id>
+#          task     <owner>/.worktrees/<id> on task/<id>
+#          agent    <owner>/.claude/worktrees/agent-<id> on worktree-agent-<id>; <start> is -
+#          owed     <owner>/.worktrees/owed-<id>, detached at <start>, a full commit SHA
+#        <start> is a local branch, a remote-tracking branch (origin/main) or a full commit SHA that a
+#        missing branch is made from, with no upstream; - makes no branch. A branch that exists is
+#        checked out as it is and <start> is not read.
+#        workflow-worktree remove <owner> <path>
+#        workflow-worktree prune <owner>
+# <owner> is the absolute path of a main checkout or of a linked worktree. Output, one exit status:
+#   made <path> | reused <path>   exit 0. Reused: already there on that branch, left untouched.
+#   removed <path>                exit 0; its branch is kept
+#   pruned <name>..., prune done  exit 0; drops each unlocked entry whose directory is gone
+#   error: <text>                 exit 1, git or the file system failed. An add that fails once the
+#                                 worktree is registered leaves it locked; the same add finishes it.
+#   refused: <reason>             exit 2, no worktree made or removed
+# What it does not trust, and how:
+# - The environment: every inherited variable is dropped, PATH and the GIT_* ones are its own.
+# - Git config: no git call reads the repo's, the worktree's, the user's or the system's for what to
+#   run. Git runs on a private common directory ($shadow) whose config this script writes and whose
+#   refs, objects and worktrees are links to the repo's; GIT_COMMON_DIR makes git read that one. So
+#   no hook, filter, fsmonitor or include of any config runs. Read from the repo's config, as
+#   data: its extensions and four core booleans; from the user's: core.excludesFile.
+#   $shadow lies in the home directory of the password file, which the sandbox must not let agents
+#   write; where this script may not write there either (it runs inside the sandbox), it refuses.
+# - Checkout: git checks nothing out. The files are written as committed: no smudge filter (a Git LFS
+#   file is its pointer) and no line-ending conversion.
+# - Paths: a directory is entered, then compared with the one meant, and files are written and
+#   deleted by bare name inside it, so a symlink swapped in meanwhile is not followed. The
+#   directory git worktree add makes is the exception: git goes by path there, and a swap during that
+#   call can leave an empty directory holding a .git file elsewhere; the add then ends on an error.
+# - The git directory: it must be the .git directory of a checkout, owned by the user and not
+#   world-writable, reached directly or through a registered linked worktree. One with another name or a
+#   forged pointer is refused. What it cannot see: who wrote a .git directory that has the right
+#   shape, which is why its config is never obeyed.
+set -uo pipefail
+for v in $(compgen -e); do unset "$v" 2>/dev/null; done
+export PATH=/usr/bin:/bin LC_ALL=C
+IFS=$' \t\n'
+umask 022
+cd / || exit 1
+
+# the two settings a test run replaces in a copy, since the sandbox its tests run in allows neither
+main_git=.git
+home=$(/usr/bin/perl -e 'print +(getpwuid $<)[7]')
+
+one_line() { printf '%s' "$1" | tr -s '\n\t' '  ' | cut -c1-600; }
+refuse() { echo "refused: $(one_line "$*")"; exit 2; }
+fail() { echo "error: $(one_line "$*")"; exit 1; }
+usage="usage: workflow-worktree add <owner> <backlog|task|agent|owed> <id> <start> | remove <owner> <path> | prune <owner>"
+case ${1:-}/$# in add/5|remove/3|prune/2) ;; *) refuse "$usage" ;; esac
+cmd=$1 owner=$2
+
+# the directory a path names, symlinks followed, as the kernel spells it
+real() { (cd -P -- "$1" 2>/dev/null && /bin/pwd -P); }
+absolute() { # <what> <path>
+  case $2 in
+    *[[:cntrl:]]*) refuse "$1 holds a control character" ;;
+    /*) ;;
+    *) refuse "$1 must be an absolute path, not $2" ;;
+  esac
+  case $2/ in */../*|*/./*) refuse "$1 must hold no . or .. part: $2" ;; esac
+}
+plain_dir() { [ -d "$1" ] && [ ! -L "$1" ]; }
+plain_file() { [ -f "$1" ] && [ ! -L "$1" ]; }
+first_line() { local l=; IFS= read -r l < "$1"; printf '%s' "$l"; }
+
+# File writes and deletes, each by bare name in a directory entered and then checked.
+#   fill <dir> <sha>        write the commit's files into <dir>
+#   wipe <parent> <name>    delete the directory <name> of <parent>
+files() {
+  /usr/bin/perl -e '
+    use strict; use Fcntl qw(:DEFAULT :mode); use POSIX (); use IPC::Open2;
+    my ($mode, $root, $what) = @ARGV;
+    $SIG{PIPE} = "IGNORE";
+    sub here { opendir(my $d, ".") or die "cannot open a directory: $!\n"; $d }
+    sub enter {
+      my $n = shift;
+      my @a = lstat $n or die "$n: $!\n";
+      S_ISDIR($a[2]) or die "$n is not a directory\n";
+      chdir $n or die "$n: $!\n";
+      my @b = stat ".";
+      $a[0] == $b[0] && $a[1] == $b[1] or die "$n was swapped\n";
+    }
+    sub wipe {
+      my $n = shift; my $up = here();
+      enter($n); chmod 0700, ".";
+      my $d = here();
+      for my $e (grep { $_ ne "." && $_ ne ".." } readdir $d) {
+        my @s = lstat $e or die "$e: $!\n";
+        if (S_ISDIR($s[2])) { wipe($e) } else { unlink $e or die "$e: $!\n" }
+      }
+      chdir $up or die "cannot go back: $!\n";
+      rmdir $n or die "$n: $!\n";
+    }
+    chdir $root or die "$root: $!\n";
+    POSIX::getcwd() eq $root or die "$root was swapped\n";
+    if ($mode eq "wipe") { wipe($what); exit 0 }
+    my $tree = do { local $/; open(my $p, "-|", "git", "ls-tree", "-r", "-z", "--full-tree", $what) or die "git: $!\n";
+      my $t = <$p>; close $p or die "git ls-tree failed\n"; defined $t ? $t : "" };
+    my $pid = open2(my $out, my $in, "git", "cat-file", "--batch");
+    binmode $_ for $out, $in;
+    my @stack;      # [name, the directory it is in]
+    for my $line (split /\0/, $tree) {
+      my ($perm, $sha, $path) = $line =~ /\A(\d+) \w+ ([0-9a-f]+)\t(.+)\z/s or die "unreadable tree entry\n";
+      my @dirs = split m{/}, $path, -1;
+      my $name = pop @dirs;
+      my $same = 0;
+      $same++ while $same < @stack && $same < @dirs && $stack[$same][0] eq $dirs[$same];
+      while (@stack > $same) { my $s = pop @stack; chdir $s->[1] or die "cannot go back: $!\n" }
+      for my $d (@dirs[$same .. $#dirs]) {
+        my $up = here();
+        mkdir $d or $!{EEXIST} or die "$path: $!\n";
+        enter($d); push @stack, [$d, $up];
+      }
+      if ($perm eq "160000") { mkdir $name or $!{EEXIST} or die "$path: $!\n"; next }
+      print {$in} "$sha\n"; $in->flush;
+      my $head = <$out>; defined $head && $head =~ /\A\S+ blob (\d+)\n\z/ or die "$path: cannot read its object $sha\n";
+      my $left = $1;
+      if (lstat $name) { unlink $name or die "$path: $!\n" }
+      my $fh; my $target = "";
+      if ($perm ne "120000") {
+        sysopen($fh, $name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, $perm eq "100755" ? 0777 : 0666) or die "$path: $!\n";
+        binmode $fh;
+      }
+      while ($left > 0) {
+        my $n = read $out, my $buf, $left > 65536 ? 65536 : $left;
+        $n or die "$path: object cut short\n"; $left -= $n;
+        if ($fh) { print {$fh} $buf or die "$path: $!\n" } else { $target .= $buf }
+      }
+      read $out, my $newline, 1;
+      if ($fh) { close $fh or die "$path: $!\n" } else { symlink $target, $name or die "$path: $!\n" }
+    }
+    close $in; waitpid $pid, 0;
+  ' "$@"
+}
+
+# --- the owner -----------------------------------------------------------------------------------
+absolute owner "$owner"
+top=$(real "$owner") || refuse "$owner is not a directory"
+
+# admin_of <worktree>: sets admin to its directory under <common>/worktrees, after both pointers agree
+admin_of() {
+  local back ptr
+  admin=
+  plain_file "$1/.git" || return 1
+  ptr=$(first_line "$1/.git")
+  case $ptr in "gitdir: "?*) ptr=${ptr#gitdir: } ;; *) return 1 ;; esac
+  case $ptr in /*) ;; *) ptr=$1/$ptr ;; esac
+  admin=$(real "$ptr") || return 1
+  [ "$(basename "$(dirname "$admin")")" = worktrees ] || return 1
+  plain_file "$admin/gitdir" && plain_file "$admin/HEAD" || return 1
+  back=$(first_line "$admin/gitdir")
+  case $back in /*) ;; *) back=$admin/$back ;; esac
+  [ "$(basename "$back")" = .git ] && [ "$(real "$(dirname "$back")")" = "$1" ]
+}
+
+untrusted="refused to trust $top:"
+if [ -L "$top/$main_git" ]; then refuse "$untrusted its .git is a symlink"
+elif [ -d "$top/$main_git" ]; then common=$top/$main_git
+elif admin_of "$top"; then common=$(dirname "$(dirname "$admin")")
+elif [ -e "$top/.git" ]; then refuse "$untrusted its .git is no directory and no registered linked worktree"
+else refuse "$owner is not the top of a git checkout"
+fi
+[ "$(basename "$common")" = "$main_git" ] \
+  || refuse "$untrusted its git directory $common is not named .git, so the sandbox does not guard its config"
+[ -O "$common" ] || refuse "$untrusted its git directory belongs to another user"
+[ -z "$(find "$common" -maxdepth 0 -perm -002)" ] || refuse "$untrusted its git directory is world-writable"
+for p in HEAD config objects refs refs/heads refs/heads/feat refs/heads/task packed-refs worktrees info shallow; do
+  [ ! -L "$common/$p" ] || refuse "$untrusted $common/$p is a symlink"
+done
+plain_file "$common/HEAD" && plain_file "$common/config" && [ -d "$common/objects" ] && [ -d "$common/refs/heads" ] \
+  || refuse "$untrusted $common is not a whole git directory"
+
+# --- the private common directory ------------------------------------------------------------------
+shadow=
+trap '[ -z "$shadow" ] || rm -rf "${shadow:?}"' EXIT
+shadow=$(mktemp -d "$home/.workflow-worktree.XXXXXX" 2>/dev/null) \
+  || { shadow=; refuse "cannot write in $home, so this runs inside the sandbox; merge the workflow-worktree entries of the setup baseline (/dev:setup)"; }
+shadow=$(real "$shadow")
+env_git() { # <git dir> <git args...>: git with nothing inherited and no config but $shadow's
+  local gd=$1; shift
+  /usr/bin/env -i PATH="$PATH" LC_ALL=C HOME="$shadow" GIT_DIR="$gd" GIT_COMMON_DIR="$shadow" \
+    GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ATTR_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 \
+    GIT_ALLOW_PROTOCOL=none GIT_NO_REPLACE_OBJECTS=1 GIT_OPTIONAL_LOCKS=0 GIT_TERMINAL_PROMPT=0 git "$@"
+}
+g() { env_git "$shadow" "$@"; }
+repo_config() { g config --file "$common/config" --no-includes "$@"; }
+printf '[core]\n\tbare = false\n' > "$shadow/config"
+cp "$common/HEAD" "$shadow/HEAD" || fail "cannot read $common/HEAD"
+mkdir "$shadow/objects" "$shadow/refs"   # until the links below, so that git accepts the directory
+
+extensions=$(repo_config --name-only --get-regexp '^extensions\.' 2>/dev/null); rc=$?
+[ "$rc" -le 1 ] || refuse "$untrusted its config is unreadable"
+format=sha1
+for e in $extensions; do
+  case $e in
+    extensions.objectformat) format=$(repo_config --get "$e") ;;
+    extensions.worktreeconfig|extensions.relativeworktrees|extensions.partialclone|extensions.preciousobjects|extensions.noop) ;;
+    *) refuse "$top uses the repository extension ${e#extensions.}, which this command does not know" ;;
+  esac
+done
+case $format in sha1) sha_len=40 ;; sha256) sha_len=64 ;; *) refuse "$top has an unknown object format $format" ;; esac
+excludes=$(/usr/bin/env -i PATH="$PATH" HOME="$home" git config --global --includes --type=path --get core.excludesFile 2>/dev/null)
+{
+  printf '[core]\n\trepositoryformatversion = 1\n\tbare = false\n\tlogAllRefUpdates = false\n'
+  printf '\thooksPath = /dev/null\n\tfsmonitor = false\n\tprotectHFS = true\n\tprotectNTFS = true\n'
+  for b in ignorecase precomposeunicode filemode symlinks; do
+    v=$(repo_config --type=bool --get "core.$b" 2>/dev/null) && printf '\t%s = %s\n' "$b" "$v"
+  done
+  printf '[extensions]\n\tobjectFormat = %s\n' "$format"
+} > "$shadow/config"
+g config --file "$shadow/config" core.excludesFile "${excludes:-$home/.config/git/ignore}" || fail "cannot write $shadow/config"
+rmdir "$shadow/objects" "$shadow/refs"
+for p in objects refs worktrees packed-refs info shallow; do
+  if [ "$p" = worktrees ] || [ -e "$common/$p" ]; then ln -s "$common/$p" "$shadow/$p" || fail "cannot prepare $shadow"; fi
+done
+
+# --- shared by the commands -------------------------------------------------------------------------
+# a bead id: letters, digits, _ and -, with a hyphen in it and dots only before digits, so that no
+# file this makes can have another program's file name
+id_shape='[A-Za-z0-9][A-Za-z0-9_]*(-[A-Za-z0-9_]+)+([.][0-9]+)*'
+agent_shape='[A-Za-z0-9]+(-[A-Za-z0-9]+)*'
+filling='workflow-worktree: files not written yet'
+lock_of() { [ -e "$admin/locked" ] && { plain_file "$admin/locked" && first_line "$admin/locked"; return 0; }; }
+# where a registered worktree's gitdir file says its .git is
+entry_target() { # <admin dir>
+  local t; t=$(first_line "$1/gitdir")
+  case $t in /*) ;; *) t=$1/$t ;; esac
+  printf '%s' "$t"
+}
+in_worktree() { # <worktree> <git args...>: git inside it, once entered and checked
+  local wt=$1; shift
+  ( cd -P -- "$wt" && [ "$(/bin/pwd -P)" = "$wt" ] || { echo "$wt was swapped"; exit 1; }
+    env_git "$admin" --work-tree=. "$@" )
+}
+
+# --- add ---------------------------------------------------------------------------------------------
+fill() { # writes the files of $admin's HEAD into $path and releases the lock
+  local sha err
+  sha=$(env_git "$admin" rev-parse -q --verify 'HEAD^{commit}') || fail "$path has no commit at HEAD"
+  # also the guard on the tree: with protectHFS and protectNTFS on, read-tree refuses a path through
+  # .git or .., so files fill, which writes the same commit, does not check for one
+  err=$(in_worktree "$path" read-tree "$sha" 2>&1) || fail "$err"
+  err=$(export GIT_DIR="$shadow" GIT_COMMON_DIR="$shadow" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
+    GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_NO_REPLACE_OBJECTS=1 HOME="$shadow"
+    files fill "$path" "$sha" 2>&1) || fail "$path is half made: $err; run the same add again"
+  in_worktree "$path" update-index -q --refresh >/dev/null 2>&1   # only saves later git calls a re-read
+  err=$(g worktree unlock "$path" 2>&1) || fail "$err"
+}
+add() { # <kind> <id> <start>
+  local kind=$1 id=$2 start=$3 base branch= want sha= err part dir
+  local shape=$id_shape
+  [ "$kind" != agent ] || shape=$agent_shape
+  case $kind in backlog|task|agent|owed) ;; *) refuse "kind must be backlog, task, agent or owed, not $kind" ;; esac
+  [[ $id =~ ^$shape$ ]] || refuse "not a bead id: $id"
+  base=.worktrees
+  case $kind in
+    backlog) path=backlog-$id branch=feat/$id ;;
+    task) path=$id branch=task/$id ;;
+    agent) base=.claude/worktrees path=agent-$id branch=worktree-agent-$id
+      [ "$start" = - ] || refuse "an agent worktree is only re-added on its branch: <start> must be -" ;;
+    owed) path=owed-$id
+      [[ $start =~ ^[0-9a-f]{$sha_len}$ ]] || refuse "an owed worktree needs a full commit SHA, not $start" ;;
+  esac
+  dir=$top
+  for part in ${base//\// }; do
+    dir=$dir/$part
+    [ ! -L "$dir" ] || refuse "$dir is a symlink"
+    [ -d "$dir" ] || mkdir "$dir" || fail "cannot make $dir"
+  done
+  [ "$(real "$dir")" = "$dir" ] || refuse "$dir is not inside $top"
+  path=$dir/$path
+
+  # the commit: an existing branch's tip, else <start>'s
+  if [ -n "$branch" ] && sha=$(g rev-parse -q --verify "refs/heads/$branch^{commit}"); then start=
+  elif [ "$start" = - ]; then refuse "no branch $branch"
+  elif [[ $start =~ ^[0-9a-f]{$sha_len}$ ]]; then
+    sha=$(g rev-parse -q --verify "$start^{commit}") || refuse "no commit $start"
+  elif [[ $start =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]]; then
+    sha=$(g rev-parse -q --verify "refs/heads/$start^{commit}") \
+      || sha=$(g rev-parse -q --verify "refs/remotes/$start^{commit}") || refuse "no branch $start to start from"
+  else refuse "start must be a branch, a full commit SHA or -, not $start"
+  fi
+  want="ref: refs/heads/$branch"; [ -n "$branch" ] || want=$sha
+
+  [ ! -L "$path" ] || refuse "$path is a symlink"
+  if [ -e "$path/.git" ]; then
+    admin_of "$path" && [ "$(dirname "$admin")" = "$common/worktrees" ] || refuse "$path is not a worktree of this repo"
+    [ "$(first_line "$admin/HEAD")" = "$want" ] || refuse "$path is on another branch: $(first_line "$admin/HEAD")"
+    if [ "$(lock_of)" = "$filling" ]; then fill; echo "made $path"; exit 0; fi
+    [ "$kind" != owed ] || refuse "$path exists; remove it first"
+    echo "reused $path"; exit 0
+  fi
+
+  [ -d "$common/worktrees" ] || mkdir "$common/worktrees" || fail "cannot make $common/worktrees"
+  if [ -n "$branch" ] && [ -n "$start" ]; then
+    err=$(g update-ref "refs/heads/$branch" "$sha" "$(printf '%0*d' "$sha_len" 0)" 2>&1) || fail "$err"
+  fi
+  if [ -n "$branch" ]; then set -- -- "$path" "$branch"; else set -- --detach -- "$path" "$sha"; fi
+  err=$(g worktree add --no-checkout --lock --reason "$filling" "$@" 2>&1) || fail "$err"
+  admin_of "$path" && [ "$(dirname "$admin")" = "$common/worktrees" ] && [ "$(first_line "$admin/HEAD")" = "$want" ] \
+    || fail "$path changed while it was made"
+  fill
+  echo "made $path"
+}
+
+# --- remove ------------------------------------------------------------------------------------------
+remove() { # <path>
+  local name parent head lock t d err
+  absolute path "$1"
+  name=$(basename "$1")
+  parent=$(real "$(dirname "$1")") || refuse "no directory $1"
+  path=$parent/$name
+  case $parent in "$top/.worktrees"|"$top/.claude/worktrees") ;; *) refuse "$path is not a workflow worktree of $top" ;; esac
+  [ ! -L "$path" ] || refuse "$path is a symlink"
+  [ -d "$path" ] || refuse "no directory $path; prune drops its entry"
+  admin_of "$path" && [ "$(dirname "$admin")" = "$common/worktrees" ] || refuse "$path is not a worktree of this repo"
+  head=$(first_line "$admin/HEAD"); head=${head#ref: refs/heads/}
+  case ${parent#"$top/"}/$name in
+    .claude/worktrees/agent-*) [[ $name =~ ^agent-$agent_shape$ && $head = "worktree-$name" ]] ;;
+    .worktrees/*) [[ $name =~ ^$id_shape$ ]] \
+      && { [ "$head" = "task/$name" ] || [[ $name = backlog-* && $head = "feat/${name#backlog-}" ]] \
+           || [[ $name = owed-* && $head =~ ^[0-9a-f]{$sha_len}$ ]]; } ;;
+    *) false ;;
+  esac || refuse "$path is not a workflow worktree: it is on $head"
+  if lock=$(lock_of); then refuse "$path is locked${lock:+: $lock}"; fi
+  for d in "$common"/worktrees/*/; do
+    d=${d%/}; plain_file "$d/gitdir" || continue
+    t=$(entry_target "$d"); t=$(real "$(dirname "$t")") || continue
+    case $t in "$path"/*) refuse "$path holds the worktree $t" ;; esac
+  done
+  err=$(env_git "$admin" ls-files -s 2>&1) || fail "$err"
+  if [ -d "$admin/modules" ] || grep -q '^160000 ' <(printf '%s\n' "$err"); then refuse "$path holds a submodule"; fi
+  # a submodule's status would obey that submodule's config, so none is asked for
+  err=$(in_worktree "$path" status --porcelain --untracked-files=normal --ignore-submodules=all 2>&1) || fail "$err"
+  [ -z "$err" ] || refuse "$path has uncommitted changes: $err"
+  err=$(files wipe "$parent" "$name" 2>&1) || fail "$path is partly removed: $err"
+  err=$(files wipe "$common/worktrees" "$(basename "$admin")" 2>&1) || fail "$err"
+  echo "removed $path"
+}
+
+# --- prune -------------------------------------------------------------------------------------------
+prune() {
+  local d t err
+  for d in "$common"/worktrees/*/; do
+    d=${d%/}
+    plain_dir "$d" && [ ! -e "$d/locked" ] && [ ! -L "$d/locked" ] || continue
+    if [ -e "$d/gitdir" ] || [ -L "$d/gitdir" ]; then
+      plain_file "$d/gitdir" || continue
+      t=$(entry_target "$d")
+      [ ! -e "$t" ] && [ ! -L "$t" ] || continue
+    fi
+    err=$(files wipe "$common/worktrees" "$(basename "$d")" 2>&1) || fail "$err"
+    echo "pruned $(one_line "$(basename "$d")")"
+  done
+  echo "prune done"
+}
+
+shift 2
+"$cmd" "$@"

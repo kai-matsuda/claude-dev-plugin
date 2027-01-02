@@ -29,6 +29,20 @@ pasted from this version, and a join that cannot run warns on stderr and commits
 A commit made outside Claude Code's Bash tool is not checked, because `commit-trailers` is on
 `PATH` only in that tool and only while the plugin is enabled.
 
+Amended 2027-01-02 (dev-god2): `bin/` holds a third script, `workflow-worktree`, which
+makes, removes and prunes the workflow's worktrees. The sandbox denies writes under the git
+common directory's `worktrees/`, so the skills told agents to run git's own commands with
+the sandbox disabled, one prompt or classifier call each. Exempting `git worktree` itself
+was rejected: it checks files out to any path and runs the repo's hooks, filters and config
+commands outside the sandbox. So was sandbox write access to `.git/worktrees`, with which a
+sandboxed agent could point a later git call at a config of its own. The script is safe by
+what it refuses, and it runs git on a private common directory in the home directory, with a
+config it writes itself, so no command the repo's config names runs. Its guarantees hold
+while sandboxed commands cannot write the home directory or the script; under
+`claude --plugin-dir .` they can write the script, and the setup docs say to leave its
+entries out there. It has three subcommands because all three share the same checks on the
+owner repo; the landing and check scripts stay separate.
+
 The orchestrators' plumbing was prose: each skill spelled out the git commands an agent
 types, and the lint pinned their wording. A pin proves a phrase is there, not that the
 commands work, and a step two skills share was written out in each. The landing's
