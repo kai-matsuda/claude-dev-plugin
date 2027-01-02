@@ -40,8 +40,10 @@ what it refuses, and it runs git on a private common directory in the home direc
 config it writes itself, so no command the repo's config names runs. Git also writes only
 there: an index or ref write by path in the repo follows a symlink planted by an agent,
 so the script makes the branch, the entry and its index itself, by bare name in directories
-it has entered and checked. Git still reads the repo's refs and objects by path, so a
-redirected git directory can get another repo's files read, not written. Its guarantees hold
+it has entered and checked. The paths it writes come from the private index, where git has
+checked them, and it checks them again itself, since an agent can swap a tree's objects
+between two reads. Git still reads the repo's refs and objects by path, so a redirected git
+directory can get another repo's files read, not written. Its guarantees hold
 while sandboxed commands cannot write the home directory or the script; under
 `claude --plugin-dir .` they can write the script, and the setup docs say to leave its
 entries out there. It has three subcommands because all three share the same checks on the

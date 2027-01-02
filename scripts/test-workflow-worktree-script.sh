@@ -9,7 +9,10 @@
 # each git call finds the git directory read-only. That symlinks planted in the git directory,
 # directories swapped for one at a git call, and the lock of the branch or the index swapped for one
 # once it is made, get nothing outside the repo written: those of the cases under "planted in the git
-# directory", not every file git knows.
+# directory", not every file git knows. That a tree swapped after git's check of its paths gets nothing
+# written outside the worktree, by a copy without the script's own check of them, and that this check
+# alone refuses the forms of a bad path listed there, as last part and as directory. That the repo's
+# config and the HEAD of a worktree's entry are read once.
 # Not tested:
 # - "belongs to another user": a directory owned by someone else takes a chown, so root.
 # - Of the perl that writes and deletes files: "cannot open a directory", "<name> was swapped" for a
@@ -22,7 +25,11 @@
 # - There too, a file it cannot delete in a directory it owns: that takes an immutable flag, which on
 #   Linux (chattr +i) takes root, so no portable test exists; a write or a close that fails, which
 #   takes a full or failing disk; and a git that cannot be started.
-# - A prune that deletes the entry of an add running at the same moment.
+# - A prune that deletes the entry of an add running at the same moment, and the other changes between a
+#   check and its use that the script's header leaves open.
+# - A pointer, gitdir or locked file swapped between the check of its type and its read: first_line does
+#   both on one open file, and no program runs in between.
+# - Where the sandbox denies writing a .gitmodules, that one is written: only that it is not refused.
 # - cd / failing at the start.
 # The sandbox these tests run in denies writes in a directory named .git and in the home directory, so
 # all but the last check run a copy of the script with its two settings for those replaced: the
@@ -409,9 +416,11 @@ echo "== unsafe trees"
 new_owner
 blob=$(git -C "$r" hash-object -w "$r/tool")
 inner=$(printf '100755 blob %s\tpost-checkout\n' "$blob" | git -C "$r" mktree)
+raw_tree() { # <name> <tree SHA>: a tree holding that one directory; git's own commands refuse to make a bad one
+  { printf '40000 %s\0' "$1"; printf '%s' "$2" | xxd -r -p; } | git -C "$r" hash-object -t tree -w --literally --stdin
+}
 for d in .git .GIT ..; do
-  # written as a raw object: git's own commands refuse to make such a tree
-  tree=$({ printf '40000 %s\0' "$d"; printf '%s' "$inner" | xxd -r -p; } | git -C "$r" hash-object -t tree -w --literally --stdin)
+  tree=$(raw_tree "$d" "$inner")
   sha=$(git -C "$r" commit-tree -m bad "$tree" </dev/null)
   run add "$r" task "dev-bad$((${#d}))${d//[!A-Z]/}" "$sha"
   says "a commit holding $d" 1 "error: *invalid path '$d/post-checkout'*"
@@ -425,6 +434,57 @@ if [ -e "$scratch/HOME" ]; then
   says "a directory that is also a symlink in the tree" 1 "error: *half made: dir is not a directory; run the same add again"
 else says "a directory beside a symlink of the same letters" 0 "made *"; fi
 fx_check "and nothing is written through it" fx_eq "$(ls -A "$scratch/outside")" ""
+
+# a fourth copy, without the check of each path that the writer itself makes, so that git's check alone holds
+sed '/barred(\$_)/d' "$scratch/spied" > "$scratch/unchecked"; chmod +x "$scratch/unchecked"
+fx_check "the copy lacks that check alone" fx_eq "$(diff "$scratch/spied" "$scratch/unchecked" | grep -c '^[<>]')" 1
+new_owner; w=$r/.worktrees/dev-t1
+sub=$(git -C "$r" rev-parse HEAD:sub); blob=$(git -C "$r" rev-parse HEAD:tool)
+tree=$(raw_tree outside "$(printf '100644 blob %s\tescaped\n' "$blob" | git -C "$r" mktree)")
+for i in 1 2 3 4; do tree=$(raw_tree .. "$tree"); done
+object() { echo "$r/.gd/objects/${1:0:2}/${1:2}"; }   # <SHA>
+on_git '*read-tree*' "/usr/bin/git \"\$@\"; rc=\$?; cp -f '$(object "$tree")' '$(object "$sub")'; exit \$rc"
+out=$("$scratch/unchecked" add "$r" task dev-t1 main 2>&1); rc=$?
+fx_check "a tree swapped once git checked it, which now names a path outside" \
+  grep -q 'sub/../../../../outside/escaped' <(git -C "$r" ls-tree -r main)
+fx_check "gets nothing written there" fx_eq "$(ls -A "$scratch/outside")" ""; rm -f "$scratch/outside/escaped"
+says "since the add writes the files git checked" 0 "made $w"
+fx_check "and those alone" fx_eq "$(cd "$w" && find . -type f | sort | tr '\n' ' ')" "./.git ./.gitignore ./a file ./sub/deep/f ./tool "
+
+# the writer's own check, on a list that git did not check
+new_owner; w=$r/.worktrees/dev-t2; blob=$(git -C "$r" rev-parse HEAD:tool)
+on_git '*ls-files*' 'exit 1'; spied add "$r" task dev-t2 main   # so that each add below is one that writes the files
+on_git '*ls-files*' "cat '$scratch/list'; exit 0"
+git_takes() { # <path>: whether git itself puts it in an index
+  rm -f "$scratch/taken"
+  GIT_INDEX_FILE=$scratch/taken git -C "$r" -c core.protectHFS=true -c core.protectNTFS=true \
+    update-index --add --cacheinfo "100644,$blob,$1" 2>/dev/null
+}
+listed() { local f; for f in "$@"; do printf '100644 %s 0\t%s\0' "$blob" "$f"; done > "$scratch/list"; }
+barred() { # <path>
+  echo 'workflow-worktree: files not written yet' > "$r/.gd/worktrees/dev-t2/locked"
+  listed first "$1"; spied add "$r" task dev-t2 main
+  says "the path '$1'" 1 "error: $w is half made: *: git takes no such path; run the same add again"
+  fx_check "git refuses it too" no git_takes "$1"
+  fx_check "nothing is written" fx_eq "$(ls -A "$w")" .git
+}
+barred ''; barred "$scratch/outside/escaped"
+for part in '' . .. .git .GIT .gIt git~1 GIT~1 '.git ' .git. '.git. .' 'git~1 ' git~1. .git:x '.git::$INDEX_ALLOCATION' 'git~1 :x' \
+  '.git\x' 'x\.git' 'x\GIT~1. \y' $'.g\xe2\x80\x8cit' $'\xe2\x80\x8f.git' $'.git\xe2\x80\xaa' $'.\xe2\x80\xaeGIT' \
+  $'.gi\xe2\x81\xaat' $'.git\xe2\x81\xaf' $'\xef\xbb\xbf.g\xef\xbb\xbfit'; do
+  barred "x/$part"; barred "$part/y"
+done
+fx_check "nothing was written outside by any" fx_eq "$(ls -A "$scratch/outside")" ""
+# Claude Code's sandbox lets nothing write a .gitmodules; the add then gets as far as trying to
+listed .gitmodules; spied add "$r" task dev-t2 main
+if (: > "$scratch/.gitmodules") 2>/dev/null; then
+  says "a .gitmodules is written" 0 "made $w"; echo 'workflow-worktree: files not written yet' > "$r/.gd/worktrees/dev-t2/locked"
+else says "a .gitmodules is not refused" 1 "*half made: .gitmodules: Operation not permitted;*"; fi
+good=(.gitignore .github/x .gitattributes .git-x .gitx '.git x' git~2 git~1x git 'x:.git' 'a\b' ..x ... .x $'.g\xc2\xadit' $'.git\xc3\xa9')
+listed "${good[@]}"; spied add "$r" task dev-t2 main
+says "the names git allows are written" 0 "made $w"
+for f in "${good[@]}"; do fx_check "'$f'" test -f "$w/$f"; fx_check "git allows it" git_takes "$f"; done
+rm "$scratch/on-git"
 
 echo "== remove"
 new_owner
@@ -564,15 +624,15 @@ while IFS='|' read -r call does message; do
   i=$((i+1)); on_git "*$call*" "$does"
   spied add "$r" task "dev-k$i" main; says "the files: $message" 1 "error: $r/.worktrees/dev-k$i is half made: *$message; run the same add again"
 done <<'EOF'
-ls-tree|exit 1|git ls-tree failed
-ls-tree|echo odd; exit 0|unreadable tree entry
+ls-files|exit 1|git ls-files failed
+ls-files|echo odd; exit 0|unreadable index entry
 cat-file|printf 'x blob 99\nshort'; exit 0|object cut short
 EOF
 blob=$(git -C "$r" rev-parse HEAD:tool); link=$(git -C "$r" rev-parse HEAD:link)
 inner=$(printf '100644 blob %s\tf\n' "$blob" | git -C "$r" mktree)
 commit_of() { git -C "$r" commit-tree -m one "$(printf '%b' "$1" | git -C "$r" mktree --missing)" </dev/null; }   # <mktree lines>
 entry_fails() { # <id> <mktree line> <sh commands> <description> <message>: the commands run with the worktree still empty, in $w
-  w=$r/.worktrees/$1; on_git '*ls-tree*' "cd '$w'; $3; cd /"
+  w=$r/.worktrees/$1; on_git '*ls-files*' "cd '$w'; $3; cd /"
   spied add "$r" task "$1" "$(commit_of "$2")"; chmod 700 "$w"
   says "$4" 1 "error: $w is half made: $5; run the same add again"
 }
@@ -638,6 +698,19 @@ run add "$r" task dev-m7 main; says "the same add then makes the worktree" 0 "ma
 on_git '*show-ref*' 'mkdir -m 500 "$GIT_DIR/worktrees"'
 spied add "$r" task dev-m8 main; says "its private directory cannot take the other worktrees" 1 "*error: cannot prepare $home/.workflow-worktree.*"
 rm "$scratch/on-git"
+
+# what a check read is what the steps after it use: here it changes right after the read
+new_owner; on_git '*--get-regexp*' "/usr/bin/git \"\$@\"; rc=\$?; /usr/bin/git config --file '$r/.gd/config' extensions.objectFormat odd; exit \$rc"
+git config --file "$r/.gd/config" extensions.objectFormat sha1
+spied prune "$r"; says "the repo's config is read once" 0 "prune done"
+rm "$scratch/on-git"
+new_owner; run add "$r" task dev-m9 main; e=$r/.gd/worktrees/dev-m9
+# dirname gets the entry twice: as its pointers are read, then to see that it is this repo's
+printf '%s\n' '#!/bin/sh' "if [ \"\$1\" = '$e' ]; then [ ! -e '$scratch/once' ] || echo 'ref: refs/heads/other' > '$e/HEAD'; touch '$scratch/once'; fi" \
+  'exec /usr/bin/dirname "$@"' > "$scratch/spy/dirname"; chmod +x "$scratch/spy/dirname"
+spied add "$r" task dev-m9 main; rm "$scratch/spy/dirname"
+says "an entry's HEAD is read once" 0 "reused $r/.worktrees/dev-m9"
+fx_check "and did change" fx_eq "$(cat "$e/HEAD")" "ref: refs/heads/other"
 
 echo "== planted in the git directory to redirect a write"
 # prey: a directory outside the repo with one old file, which nothing below may change or add to
