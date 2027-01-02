@@ -200,13 +200,14 @@ worktree commands (dev-god2):
   `<owner>/.claude/worktrees/agent-<id>` on `worktree-agent-<id>`, and `owed` is
   `<owner>/.worktrees/owed-<id>` detached at the full SHA `<start>`. A branch that exists is
   checked out as it is. A missing one is made from `<start>`, a local branch, a
-  remote-tracking branch such as `origin/main` or a full SHA, with no upstream; `-` as
-  `<start>` makes none and refuses, and is the only `<start>` the kind `agent` takes.
+  remote-tracking branch such as `origin/main` or a full SHA, with no upstream. With `-` as
+  `<start>` a missing branch is refused, not made; the kind `agent` takes no other `<start>`.
 - `workflow-worktree remove <owner> <path>` prints `removed <path>` and keeps the branch.
   `<owner>` is the checkout whose `.worktrees/` or `.claude/worktrees/` holds the path. It
   refuses a worktree with uncommitted changes, a locked one, one that holds another worktree
   or a submodule, and one whose path and branch are not the workflow's.
-- `workflow-worktree prune <owner>` drops the unlocked entries whose directory is gone.
+- `workflow-worktree prune <owner>` drops the unlocked entries whose worktree's `.git` file
+  no longer exists, as when its directory was deleted.
 
 Exit 1 with `error: <text>` is a failure of git or the file system, exit 2 with
 `refused: <reason>` a refusal; both are real, so the line is reported and the call is not
@@ -253,15 +254,18 @@ saw the sandbox's `/tmp/claude-502` there, and its heredocs passed with and with
 line, which makes the agent independent of the draw. Two riders, from that probe. Shell
 state does not survive a Bash call (the next call saw the old `TMPDIR` again), so the
 `export` is repeated at the head of every call that runs `mktemp`, a heredoc or a script:
-`export TMPDIR=<worktree>/.tmp; <command>`. A `git` call takes no such prefix: git runs alone,
-each git call its own Bash call with no `export` in front. Nor does a
+`export TMPDIR=<worktree>/.tmp; <command>`. A `git` call takes no such prefix:
+git runs alone, each git call its own Bash call with no `export` in front. Nor does a
 `workflow-worktree` call: the baseline's entries match only a call that starts with that
-name (dev-god2). A script runs as that prefix and the script call alone: its exit code is read from the tool result and a saved log is read in a separate call, with no `time` wrapper, no `; echo rc=$?` and no redirect chained into a grep, since the worktree guard refuses a chain it cannot verify as a script run (dev-zy89). And macOS `mktemp` (`/usr/bin/mktemp` on
-Darwin 27, whatever its manual says of `-t`) ignores `TMPDIR` altogether, with or without
-`-t`, and uses the user temp directory under `/var/folders`, so `mktemp -d` always takes
-an explicit template under the directory, `mktemp -d <worktree>/.tmp/<name>.XXXXXX` (the
-bare form failed under the export, the template form passed;
-`scripts/fixture-test-lib.sh`'s `fx_scratch_dir` is the same form).
+name (dev-god2). A script runs as that prefix and the script call alone: its exit code is
+read from the tool result and a saved log is read in a separate call, with no `time`
+wrapper, no `; echo rc=$?` and no redirect chained into a grep, since the worktree guard
+refuses a chain it cannot verify as a script run (dev-zy89). And macOS `mktemp`
+(`/usr/bin/mktemp` on Darwin 27, whatever its manual says of `-t`) ignores `TMPDIR`
+altogether, with or without `-t`, and uses the user temp directory under `/var/folders`,
+so `mktemp -d` always takes an explicit template under the directory,
+`mktemp -d <worktree>/.tmp/<name>.XXXXXX` (the bare form failed under the export, the
+template form passed; `scripts/fixture-test-lib.sh`'s `fx_scratch_dir` is the same form).
 
 **Throwaway git repos.** A worktree agent that needs a throwaway git repo does not run a
 plain `git init`. It sources `scripts/fixture-test-lib.sh` with `repo_root` set to the

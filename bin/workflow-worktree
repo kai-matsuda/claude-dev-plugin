@@ -15,7 +15,8 @@
 # <owner> is the absolute path of a main checkout or of a linked worktree. Output, one exit status:
 #   made <path> | reused <path>   exit 0. Reused: already there on that branch, left untouched.
 #   removed <path>                exit 0; its branch is kept
-#   pruned <name>..., prune done  exit 0; drops each unlocked entry whose directory is gone
+#   pruned <name>..., prune done  exit 0; drops each unlocked entry that has no gitdir file or whose
+#                                 gitdir file names a .git that does not exist
 #   error: <text>                 exit 1, git or the file system failed. An add that fails once the
 #                                 worktree is registered leaves it locked; the same add finishes it.
 #   refused: <reason>             exit 2, no worktree made or removed
@@ -237,6 +238,31 @@ done
 # file this makes can have another program's file name
 id_shape='[A-Za-z0-9][A-Za-z0-9_]*(-[A-Za-z0-9_]+)+([.][0-9]+)*'
 agent_shape='[A-Za-z0-9]+(-[A-Za-z0-9]+)*'
+# place <kind> <id>: sets base, name and branch, which the caller declares: <owner>/<base>/<name> is
+# on <branch>, or detached where that is empty. Fails on an id of the wrong shape.
+place() {
+  local shape=$id_shape
+  base=.worktrees branch=
+  case $1 in
+    backlog) name=backlog-$2 branch=feat/$2 ;;
+    task) name=$2 branch=task/$2 ;;
+    agent) shape=$agent_shape base=.claude/worktrees name=agent-$2 branch=worktree-agent-$2 ;;
+    owed) name=owed-$2 ;;
+    *) refuse "kind must be backlog, task, agent or owed, not $1" ;;
+  esac
+  [[ $2 =~ ^$shape$ ]]
+}
+# whether add can have made the worktree at a path below the owner whose HEAD file reads <head>
+placed() { # <base>/<name> <head>
+  local kind base name branch
+  for kind in backlog task agent owed; do
+    place "$kind" ''   # with no id, its name is the kind's prefix
+    place "$kind" "${1#"$base/$name"}" && [ "$base/$name" = "$1" ] || continue
+    if [ -n "$branch" ]; then [ "$2" = "ref: refs/heads/$branch" ] && return 0
+    else [[ $2 =~ ^[0-9a-f]{$sha_len}$ ]] && return 0; fi
+  done
+  return 1
+}
 filling='workflow-worktree: files not written yet'
 lock_of() { [ -e "$admin/locked" ] && { plain_file "$admin/locked" && first_line "$admin/locked"; return 0; }; }
 # where a registered worktree's gitdir file says its .git is
@@ -263,19 +289,11 @@ fill() { # writes the files of $admin's HEAD into $path and releases the lock
   err=$(g worktree unlock "$path" 2>&1) || fail "$err"
 }
 add() { # <kind> <id> <start>
-  local kind=$1 id=$2 start=$3 base branch= want sha= err part dir
-  local shape=$id_shape
-  [ "$kind" != agent ] || shape=$agent_shape
-  case $kind in backlog|task|agent|owed) ;; *) refuse "kind must be backlog, task, agent or owed, not $kind" ;; esac
-  [[ $id =~ ^$shape$ ]] || refuse "not a bead id: $id"
-  base=.worktrees
+  local kind=$1 id=$2 start=$3 base name branch want sha= err part dir
+  place "$kind" "$id" || refuse "not a bead id: $id"
   case $kind in
-    backlog) path=backlog-$id branch=feat/$id ;;
-    task) path=$id branch=task/$id ;;
-    agent) base=.claude/worktrees path=agent-$id branch=worktree-agent-$id
-      [ "$start" = - ] || refuse "an agent worktree is only re-added on its branch: <start> must be -" ;;
-    owed) path=owed-$id
-      [[ $start =~ ^[0-9a-f]{$sha_len}$ ]] || refuse "an owed worktree needs a full commit SHA, not $start" ;;
+    agent) [ "$start" = - ] || refuse "an agent worktree is only re-added on its branch: <start> must be -" ;;
+    owed) [[ $start =~ ^[0-9a-f]{$sha_len}$ ]] || refuse "an owed worktree needs a full commit SHA, not $start" ;;
   esac
   dir=$top
   for part in ${base//\// }; do
@@ -284,7 +302,7 @@ add() { # <kind> <id> <start>
     [ -d "$dir" ] || mkdir "$dir" || fail "cannot make $dir"
   done
   [ "$(real "$dir")" = "$dir" ] || refuse "$dir is not inside $top"
-  path=$dir/$path
+  path=$dir/$name
 
   # the commit: an existing branch's tip, else <start>'s
   if [ -n "$branch" ] && sha=$(g rev-parse -q --verify "refs/heads/$branch^{commit}"); then start=
@@ -330,14 +348,8 @@ remove() { # <path>
   [ ! -L "$path" ] || refuse "$path is a symlink"
   [ -d "$path" ] || refuse "no directory $path; prune drops its entry"
   admin_of "$path" && [ "$(dirname "$admin")" = "$common/worktrees" ] || refuse "$path is not a worktree of this repo"
-  head=$(first_line "$admin/HEAD"); head=${head#ref: refs/heads/}
-  case ${parent#"$top/"}/$name in
-    .claude/worktrees/agent-*) [[ $name =~ ^agent-$agent_shape$ && $head = "worktree-$name" ]] ;;
-    .worktrees/*) [[ $name =~ ^$id_shape$ ]] \
-      && { [ "$head" = "task/$name" ] || [[ $name = backlog-* && $head = "feat/${name#backlog-}" ]] \
-           || [[ $name = owed-* && $head =~ ^[0-9a-f]{$sha_len}$ ]]; } ;;
-    *) false ;;
-  esac || refuse "$path is not a workflow worktree: it is on $head"
+  head=$(first_line "$admin/HEAD")
+  placed "${path#"$top/"}" "$head" || refuse "$path is not a workflow worktree: it is on ${head#ref: refs/heads/}"
   if lock=$(lock_of); then refuse "$path is locked${lock:+: $lock}"; fi
   for d in "$common"/worktrees/*/; do
     d=${d%/}; plain_file "$d/gitdir" || continue

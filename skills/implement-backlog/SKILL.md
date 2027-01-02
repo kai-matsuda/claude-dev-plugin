@@ -294,7 +294,8 @@ other joins them in this invocation.
    `workflow-worktree prune <owner>` (the harness doc's Worktree command), and per task:
    - Remove a worktree an earlier run of the task left outside its owner worktree, with
      `workflow-worktree remove <holder> <path>`, which keeps the branch; `<holder>` is
-     `<path>` up to its last `/.worktrees/` or `/.claude/worktrees/`. It is an entry of
+     `<path>` up to its last `/.worktrees/` or `/.claude/worktrees/`, which must be the top
+     of a checkout, or the command refuses it. The worktree is an entry of
      `git -C <owner> worktree list --porcelain` on `task/<id>`, or on a
      `worktree-agent-<id>` branch whose commits beyond `feat/<id>` (or, without one, beyond
      the default branch) carry the task's `Bead:` trailer.

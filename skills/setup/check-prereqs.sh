@@ -74,7 +74,7 @@ echo "=== merge into ~/.claude/settings.json (merge the arrays; do not replace) 
 # the forge-wait and workflow-worktree rules name the bare command Claude Code puts on the Bash
 # tool's PATH from the plugin's bin/ while the plugin is enabled, so they name no plugin version
 # and are pasted once; with the plugin disabled the command is not found (dev-21sr, INFRA-44,
-# dev-god2; skills/setup/SKILL.md)
+# dev-god2). skills/setup/SKILL.md says more.
 cat "$here/baseline-settings.json"
 # the commit-msg hook: its command names the bare `commit-trailers` from the plugin's bin/, so
 # the lines name no path or version. One command per entry of the shipped snippet, in its
