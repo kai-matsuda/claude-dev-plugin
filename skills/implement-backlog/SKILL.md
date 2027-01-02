@@ -253,7 +253,8 @@ other joins them in this invocation.
 1. **Settle the resumes.** An earlier invocation typed in this session may have left an
    agent on a task to start, a resume above all: the agent that the session's last Agent
    call with the `description` `Task <id>` spawned. `ListAgents` lists it by that
-   description. A cut-off agent stays listed as running, so the list alone does not tell: an
+   description. In a session with no `ListAgents`, the harness doc's Cut-off agents rule for
+   that case governs this substep. A cut-off agent stays listed as running, so the list alone does not tell: an
    agent is cut off when the last completion notification for its id in this session's
    context is an API error. What is done with each follows the harness doc's Cut-off agents:
    - listed as running, with no such notification: spawn none for the task. Its report comes

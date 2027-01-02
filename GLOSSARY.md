@@ -537,7 +537,9 @@ What a top-level orchestrator, epic or backlog, does before resuming a cut-off s
 orchestrator or, for the backlog orchestrator, a cut-off agent running
 `/dev:implement-task`: `ListAgents`, then `TaskStop` on every agent it did not itself spawn
 (so one it spawned, one it waits on included, is spared), since a child whose parent's turn
-was cut off is owned by no one else and stays listed as running however quiet it is.
+was cut off is owned by no one else and stays listed as running however quiet it is. A
+session with no `ListAgents` cannot sweep, so it resumes no cut-off agent and spawns nothing
+for its unit, which it reports `failed:`.
 _Avoid_: cleanup, kill, orphan reaping
 
 **Idle rule**:
