@@ -174,9 +174,21 @@ look). On that route the brief gives the subagent its absolute worktree path, an
 subagent reaches it with `git -C <path>` and absolute file paths. A branch update
 (`/dev:implement-task`'s "Branch update") takes this route too, typed or spawned.
 Removing a worktree keeps its `task/<task-slug>` branch, so on a later run `-b` fails
-with "branch already exists": run `git worktree prune` with the sandbox disabled (the
-sandbox denies deletes under the git common directory's `worktrees/`), then re-add it
-without `-b` (`git worktree add .worktrees/<task-slug> task/<task-slug>`).
+with "branch already exists": run `git worktree prune` (with the sandbox disabled unless the
+paragraph below says it need not be), then re-add it without `-b`
+(`git worktree add .worktrees/<task-slug> task/<task-slug>`).
+
+`git worktree remove` and `git worktree prune` run with the sandbox disabled, because
+the sandbox denies deletes under the git common directory's `worktrees/` unless that
+directory lies under a path the session may write; where it does, both run plain. The
+directory is where `git rev-parse --path-format=absolute --git-common-dir` says, which is
+not under the checkout when `.git` is a file. Inside the sandbox a denied remove or prune
+fails with `Operation not permitted` (or `could not lock config file <path>/config`, the
+common directory's) and leaves the worktree registered, which is not a git error; a
+failure outside the sandbox is real, and so is one in a plain run where that directory
+lies under a path the session may write, since the sandbox denies nothing there. A doc
+that tells an agent to remove or prune a worktree cites this rule in those words, "unless
+the harness doc's Worktrees says it need not be", and leaves the reason here.
 
 Either way the worktree starts on the wrong base: the harness branches from
 `origin/<default-branch>` (unless the repo sets `worktree.baseRef: "head"`), and a
