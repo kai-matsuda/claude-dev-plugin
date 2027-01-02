@@ -435,6 +435,15 @@ branch, worktree path and tip its brief names, with a fresh budget and no implem
 build; after a red on a resolved tree, the brief also carries that red record's log.
 _Avoid_: re-entry, resume entry
 
+**Backlog**:
+A repo's standalone tasks, the set `/dev:implement-backlog` plans from. Typed bare, its
+candidates are the tasks labelled `ready-for-agent` that `bd ready` lists, a story's tasks
+left out; given task ids, they are those tasks alone, which may include a claimed one (a
+resume) or a closed one whose open PR conflicts (a branch update). A candidate that is a
+story's task, or whose PR has merged, is skipped, not planned. The tasks of the backlog
+workable now are the backlog frontier (Frontier).
+_Avoid_: backlog as a synonym for the frontier
+
 **Backlog orchestrator**:
 The session that runs `/dev:implement-backlog`: it computes the backlog's task graph, shows
 the plan for the person to confirm, and starts one `/dev:implement-task` per task of the
@@ -626,7 +635,7 @@ story orchestrator before its next frontier read, since a claim outlives its orc
 and hides the task from `bd ready`; a task that failed twice in a run is off that run's
 frontier though `bd ready` lists it. (The grilling skill uses the same word for askable
 questions; in this repo it means tasks.)
-_Avoid_: ready list, todo, backlog
+_Avoid_: ready list, todo
 
 **Invocation**:
 One typed `/dev:implement-spec`, `/dev:implement-story`, `/dev:implement-task` or

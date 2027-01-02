@@ -33,7 +33,7 @@ check_steps = scripts/lint-skill-docs.sh \
 fixture_steps = scripts/test-fixture-stage-boundary.sh scripts/test-fixture-stories.sh \
   scripts/test-fixture-dag.sh scripts/test-fixture-retro.sh scripts/test-fixture-story-cut.sh \
   scripts/test-fixture-story-cutter.sh scripts/test-fixture-triage.sh \
-  scripts/test-fixture-backlog.sh
+  scripts/test-fixture-backlog.sh scripts/test-fixture-brief-tree.sh
 
 # every step of the check and the fixtures runs in one side-by-side run, so no step waits on another
 # and the longest one starts at once (ordering only: they still share the runner's cores); red
