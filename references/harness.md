@@ -125,8 +125,9 @@ stop sweep is possible, and resuming the agent could put two agents on one task.
 agent whose error notification arrived in this invocation is known to be cut off, so it is
 not resumed and nothing is spawned for that agent's unit in this invocation: the unit is
 reported `failed:` with the error as the reason. A later typed invocation, in the same
-session or a new one, spawns a fresh agent for a unit already reported `failed:`, and the
-old error in the session's context does not make it cut off again (dev-eou2). An agent with
+session or a new one, spawns a fresh agent for a unit whose error arrived in an earlier
+invocation, whether or not that invocation reported it `failed:`, and the old error in
+the session's context does not make it cut off again (dev-eou2). An agent with
 no notification is treated as still running there, and nothing is spawned in its place. The
 case covers only the agents a top-level orchestrator would resume; a cut-off epic reviewer
 is respawned there without the stop sweep.
