@@ -121,8 +121,13 @@ workflow's, any extra option, and an owner whose git directory it cannot trust. 
 nothing the repo's git config names, so no hook, filter or fsmonitor runs, and a file kept
 in Git LFS is left as its pointer. From that config it takes, as data, only the repository
 extensions and four `core` booleans (`ignorecase`, `precomposeunicode`, `filemode` and
-`symlinks`). Its guarantees rest on the home directory staying closed to sandboxed
-writes: do not add `~` itself to `sandbox.filesystem.allowWrite`.
+`symlinks`). Nor does a symlink planted in the git directory make it write elsewhere: git
+writes only in that private directory, and the script writes and deletes in the repo itself,
+by bare name in directories it has entered and checked. Reads have no such guard: an
+agent that redirects the git directory's objects can get the files of a commit in another of
+the person's repos written into the new worktree. The script's header lists what else is
+left. Its guarantees rest on the home directory staying closed to sandboxed writes: do not
+add `~` itself to `sandbox.filesystem.allowWrite`.
 A compound command carrying it is open in the same way as for `forge-wait`, and sooner: to a
 matcher that does not split, `workflow-worktree prune *` matches
 `workflow-worktree prune x && other`, and `other` would then run outside the sandbox with no

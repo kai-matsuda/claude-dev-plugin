@@ -5,12 +5,15 @@
 # remove and prune; each argument, path and owner it refuses and each failure it reports, bar those
 # listed below; and that no hook, filter, fsmonitor, include or attribute of any config runs, nor an
 # inherited GIT_* variable, PATH, BASH_ENV or function counts.
-# On an add and a remove, that no git call gets a variable bash cannot unset.
+# On an add and a remove, that no git call gets a variable bash cannot unset, and that both work when
+# each git call finds the git directory read-only. That symlinks planted in the git directory, and
+# directories swapped for one at a git call, get nothing outside the repo written: those of the cases
+# under "planted in the git directory", not every file git knows.
 # Not tested:
 # - "belongs to another user": a directory owned by someone else takes a chown, so root.
 # - Of the perl that writes and deletes files: "cannot open a directory", "<name> was swapped" for a
-#   directory entered by name, and the errors of entering one, of reading an entry's type and, in a
-#   delete, of going back up. It meets them only if a directory changes between two of its own
+#   directory entered by name, and the errors of entering one, of reading an entry's type, in a
+#   delete of going back up, and of making a file in the entry it just made. It meets them only if a directory changes between two of its own
 #   system calls. Swaps between two programs are tested.
 # - There too, a file it cannot delete in a directory it owns: that takes an immutable flag, which on
 #   Linux (chattr +i) takes root, so no portable test exists; a write or a close that fails, which
@@ -153,8 +156,13 @@ git -C "$r" branch task/dev-e3 main
 git -C "$r" worktree add -q "$scratch/elsewhere" task/dev-e3
 run add "$r" task dev-e3 main;       says "a branch checked out elsewhere" 1 "error: *already*"
 git -C "$r" branch task/dev-e7/sub main
-run add "$r" task dev-e7 main;       says "a branch name git cannot make" 1 "error: *cannot lock ref*"
+run add "$r" task dev-e7 main;       says "a branch name with another below it" 1 "error: cannot make branch task/dev-e7: the branch task/dev-e7/sub exists"
 fx_check "and no worktree is made" no exists "$r/.worktrees/dev-e7"
+git -C "$r" worktree add -q --detach "$scratch/rebasing"; mkdir "$r/.gd/worktrees/rebasing/rebase-merge"
+echo refs/heads/task/dev-e10 > "$r/.gd/worktrees/rebasing/rebase-merge/head-name"; git -C "$r" branch task/dev-e10
+run add "$r" task dev-e10 main;      says "a branch being rebased in another worktree" 1 "error: *already used by worktree at '$scratch/rebasing'"
+run add "$r" owed dev-e11 "$base"; rm -rf "$r/.worktrees/owed-dev-e11"
+run add "$r" owed dev-e11 "$base";   says "a path whose worktree was deleted by hand" 1 "error: $r/.worktrees/owed-dev-e11 has no .git but is still registered; prune drops an unlocked entry"
 run add "$r" agent ../x -;           says "an agent id with .." 2 "refused: not a bead id: ../x"
 first=$r; new_owner; other=$r; r=$first
 git -C "$other" worktree add -q "$r/.worktrees/dev-e8" -b task/dev-e8
@@ -170,9 +178,17 @@ ln -s "$scratch/outside" "$r/.claude"; git -C "$r" branch worktree-agent-e6
 run add "$r" agent e6 -;             says "a symlink at .claude" 2 "refused: $r/.claude is a symlink"
 fx_check "nothing was written through a symlink" fx_eq "$(ls -A "$scratch/outside")" ""
 new_owner; echo file > "$r/.worktrees"
-run add "$r" task dev-e5 main;       says "a file at .worktrees" 1 "*error: cannot make $r/.worktrees"
+run add "$r" task dev-e5 main;       says "a file at .worktrees" 1 "error: cannot make $r/.worktrees: .worktrees is not a directory"
 new_owner; echo file > "$r/.gd/worktrees"
-run add "$r" task dev-e5 main;       says "a file at the git directory's worktrees" 1 "*error: cannot make $r/.gd/worktrees"
+run add "$r" task dev-e5 main;       says "a file at the git directory's worktrees" 1 "error: cannot make $r/.worktrees/dev-e5: worktrees is not a directory"
+new_owner; git -C "$r" branch task; git -C "$r" pack-refs --all; rmdir "$r/.gd/refs/heads/task" 2>/dev/null
+run add "$r" task dev-e5 main;       says "a packed branch named as the directory of the new one" 1 "error: cannot make branch task/dev-e5: the branch task exists"
+new_owner; mkdir -p "$r/.gd/refs/heads/task/dev-e5" "$r/.gd/refs/heads/task/dev-e6/sub"
+run add "$r" task dev-e5 main;       says "but not an empty directory left in the branch's place" 0 "made *"
+run add "$r" task dev-e6 main;       says "one that is not empty" 1 "error: cannot make branch task/dev-e6: dev-e6: it exists"
+echo junk > "$r/.gd/refs/heads/task/dev-e7"
+run add "$r" task dev-e7 main;       says "a branch file that names no commit" 1 "*error: cannot make branch task/dev-e7: dev-e7: it exists"
+fx_check "and its lock is not left" fx_eq "$(find "$r/.gd/refs" -name '*.lock')" ""
 
 echo "== a half-made worktree"
 new_owner
@@ -194,6 +210,11 @@ says "and finishes an owed one" 0 "made $r/.worktrees/owed-dev-f2"
 git -C "$r" update-ref -d refs/heads/task/dev-f3
 run add "$r" task dev-f3 main
 says "one whose branch is gone is not finished" 1 "error: $r/.worktrees/dev-f3 has no commit at HEAD"
+run add "$r" task dev-f4 main; w=$r/.worktrees/dev-f4 e=$r/.gd/worktrees/dev-f4
+rm -rf "$w"; mkdir "$w"; rm "$e/index"; echo 'workflow-worktree: files not written yet' > "$e/locked"
+run add "$r" task dev-f4 main
+says "one cut off before its .git was written is made again" 0 "made $w"
+fx_check "with one entry" fx_eq "$(ls "$r/.gd/worktrees" | grep -c dev-f4)" 1
 
 echo "== nothing the repo or the caller names is run"
 new_owner
@@ -487,12 +508,18 @@ echo "== a failure or a swap while it runs"
 new_owner; w=$r/.worktrees/dev-k1
 on_git '*core.excludesFile*' 'exit 1'
 spied prune "$r"; says "its own config cannot be written" 1 "error: cannot write $home/.workflow-worktree.*/config"
-on_git '*--file*core.excludesFile*' 'touch "$GIT_DIR/worktrees"'
+on_git '*--file*core.excludesFile*' 'touch "$GIT_DIR/packed-refs"'
+git -C "$r" pack-refs --all
 spied prune "$r"; says "its private directory cannot be filled" 1 "*error: cannot prepare $home/.workflow-worktree.*"
-on_git '*"worktree unlock"*' 'echo "no unlock" >&2; exit 1'
-spied add "$r" task dev-k1 main; says "the lock cannot be released" 1 "error: no unlock"
-rm "$scratch/on-git"
+on_git '*update-index*' "chmod 500 '$r/.gd/worktrees/dev-k1'"
+spied add "$r" task dev-k1 main; says "the index cannot be installed" 1 "error: $w is half made: index.lock: Permission denied; run the same add again"
+rm "$scratch/on-git"; chmod 700 "$r/.gd/worktrees/dev-k1"
 run add "$r" task dev-k1 main; says "the same add finishes that one" 0 "made $w"
+w=$r/.worktrees/dev-k12; on_git '*update-index*' "rm '$r/.gd/worktrees/dev-k12/locked'"
+spied add "$r" task dev-k12 main; says "the lock is gone before it is released" 1 "error: $w is half made: locked: No such file or directory; run*"
+w=$r/.worktrees/dev-k13; on_git '*update-index*' "mkdir '$r/.gd/worktrees/dev-k13/index'"
+spied add "$r" task dev-k13 main; says "a directory in the index's place" 1 "error: $w is half made: index: Is a directory; run*"
+fx_check "leaves no index.lock" no exists "$r/.gd/worktrees/dev-k13/index.lock"
 i=1
 while IFS='|' read -r call does message; do
   i=$((i+1)); on_git "*$call*" "$does"
@@ -522,27 +549,14 @@ spied add "$r" task dev-n6 "$(commit_of "040000 tree $inner\tone\n100644 blob $b
 says "a directory it cannot go back to" 1 "error: $w is half made: cannot go back: Permission denied; run*"
 w=$r/.worktrees/dev-n7; on_git '*read-tree*' "/usr/bin/git \"\$@\"; mv '$w' '$w.moved'; exit 0"
 spied add "$r" task dev-n7 main; says "a worktree that is gone before the files" 1 "error: $w is half made: $w: No such file or directory; run*"
-first=$r; new_owner; other=$r; r=$first; mkdir "$other/.gd/worktrees"
-tamper() { # <id> <sh commands> <description>: the commands run once git has registered the worktree
-  on_git '*"worktree add"*' "/usr/bin/git \"\$@\" || exit; $2; exit 0"
-  spied add "$r" task "$1" main; says "$3" 1 "error: $r/.worktrees/$1 changed while it was made"
-  fx_check "and no file is written" no exists "$r/.worktrees/$1/tool"
-}
-tamper dev-k5 "rm '$r/.worktrees/dev-k5/.git'" "a new worktree that loses its .git"
-tamper dev-k6 "cp -R '$r/.gd/worktrees/dev-k6' '$other/.gd/worktrees/dev-k6'; echo 'gitdir: $other/.gd/worktrees/dev-k6' > '$r/.worktrees/dev-k6/.git'" \
-  "a new worktree pointed at another repo"
-tamper dev-k7 "echo 'ref: refs/heads/main' > '$r/.gd/worktrees/dev-k7/HEAD'" "a new worktree put on another branch"
-
 swap() { printf "mv '%s' '%s.moved'; ln -s '%s' '%s'" "$1" "$1" "$2" "$1"; }   # <path> <target>: as sh commands
-w=$r/.worktrees/dev-k8; on_git "*'HEAD^{commit}'*" "$(swap "$w" "$scratch/outside")"
-spied add "$r" task dev-k8 main; says "a new worktree swapped for a symlink" 1 "error: $w was swapped"
+w=$r/.worktrees/dev-k8; on_git '*"worktree add"*' "ln -s '$scratch/outside' '$w'"
+spied add "$r" task dev-k8 main; says "a symlink put at the path after it was checked" 1 "error: cannot make $w: dev-k8 is not a directory"
 w=$r/.worktrees/dev-k9; on_git '*read-tree*' "/usr/bin/git \"\$@\"; $(swap "$w" "$scratch/outside"); exit 0"
 spied add "$r" task dev-k9 main; says "and swapped just before the files" 1 "error: $w is half made: $w was swapped; run*"
-printf '%s\n' '#!/bin/sh' '/bin/mkdir "$@" || exit' \
-  "case \$1 in */.worktrees) rmdir \"\$1\"; ln -s '$scratch/outside' \"\$1\" ;; esac" > "$scratch/spy/mkdir"; chmod +x "$scratch/spy/mkdir"
-first=$r; new_owner
-spied add "$r" task dev-k10 main; says "a .worktrees swapped once made" 2 "refused: $r/.worktrees is not inside $r"
-rm "$scratch/spy/mkdir"; r=$first
+first=$r; new_owner; on_git '*"worktree add"*' "$(swap "$r/.worktrees" "$scratch/outside")"
+spied add "$r" task dev-k10 main; says "a .worktrees swapped once made" 1 "error: cannot make $r/.worktrees/dev-k10: $r/.worktrees was swapped"
+r=$first
 fx_check "none of them wrote through the symlink" fx_eq "$(ls -A "$scratch/outside")" ""
 
 victim=$scratch/victim; mkdir -p "$victim/dev-l3"; echo v > "$victim/v"; echo v > "$victim/dev-l3/v"
@@ -570,6 +584,106 @@ run remove "$r" "$r/.worktrees/dev-m3"; says "an entry that cannot be deleted" 1
 run prune "$r"; says "nor by a prune" 1 "error: dev-m*: *"
 chmod 700 "$r/.gd/worktrees"
 run prune "$r"; says "a later prune drops what was left" 0 "*pruned dev-m3*prune done"
+new_owner; run add "$r" task dev-m5 main; chmod 000 "$r/.gd/worktrees/dev-m5/index"
+run remove "$r" "$r/.worktrees/dev-m5"; says "an index it cannot read" 1 "*error: cannot read $r/.gd/worktrees/dev-m5/index"
+new_owner; chmod 500 "$r/.gd/refs/heads"
+run add "$r" task dev-m6 main; says "a branch directory that cannot be made" 1 "error: cannot make branch task/dev-m6: task: Permission denied"
+chmod 700 "$r/.gd/refs/heads"; mkdir "$r/.gd/worktrees"; chmod 500 "$r/.gd/worktrees"
+run add "$r" task dev-m6 main; says "an entry that cannot be made" 1 "error: cannot make $r/.worktrees/dev-m6: dev-m6: Permission denied"
+chmod 700 "$r/.gd/worktrees"
+run add "$r" task dev-m6 main; says "the same add then works" 0 "made $r/.worktrees/dev-m6"
+
+echo "== planted in the git directory to redirect a write"
+# prey: a directory outside the repo with one old file, which nothing below may change or add to
+prey() { new_owner; p=$scratch/prey$n; mkdir "$p"; echo prey > "$p/f"; touch -t 200101010000 "$p/f"; seen=$(state); }
+state() { ls -A "$p"; cat "$p/f"; perl -e 'print +(stat shift)[9]' "$p/f"; }
+untouched() { fx_check "$1: nothing outside is written" fx_eq "$(state)" "$seen"; }
+half_made() { # <id>: a registered worktree that the next add finishes
+  run add "$r" task "$1" main; w=$r/.worktrees/$1 e=$r/.gd/worktrees/$1
+  echo 'workflow-worktree: files not written yet' > "$e/locked"
+}
+
+prey; half_made dev-p1; rm "$e/index"; ln -s "$p/f" "$e/index"
+run add "$r" task dev-p1 main
+untouched "a symlinked index of a half-made worktree"
+says "which the add finishes with an index of its own" 0 "made $w"
+fx_check "no symlink" no test -L "$e/index"; fx_check "and clean" clean "$w"
+prey; half_made dev-p1; rm "$e/index"; ln -s "$p/new" "$e/index"
+run add "$r" task dev-p1 main; untouched "a symlinked index that dangles"; says "finished too" 0 "made $w"
+prey; half_made dev-p1; ln -s "$p/new" "$e/index.lock"
+run add "$r" task dev-p1 main; untouched "a symlinked index.lock"
+says "which stops the add" 1 "error: $w is half made: index.lock: File exists; run the same add again"
+prey; half_made dev-p1
+for f in ORIG_HEAD HEAD.lock locked.lock logs; do ln -s "$p/new" "$e/$f"; done
+run add "$r" task dev-p1 main; untouched "its other files as symlinks"; says "which the add does not write" 0 "made $w"
+prey; half_made dev-p1; mv "$e" "$p/entry"; ln -s "$p/entry" "$e"; seen=$(state); before=$(ls -A "$p/entry")
+run add "$r" task dev-p1 main; untouched "a symlinked entry"; says "an add refuses it" 2 "refused: $w is not a worktree of this repo"
+run remove "$r" "$w"; says "and a remove" 2 "refused: $w is not a worktree of this repo"
+run prune "$r"; says "a prune skips it" 0 "prune done"
+fx_check "and its files are kept" fx_eq "$(ls -A "$p/entry")" "$before"
+prey; mkdir "$r/.gd/worktrees"; ln -s "$p" "$r/.gd/worktrees/dev-p1"
+run add "$r" task dev-p1 main; untouched "a symlink under the new entry's name"; says "the entry gets another" 0 "made $r/.worktrees/dev-p1"
+
+planted_ref() { # <description> <sh commands, run in refs/heads> <exit status> <output pattern>
+  prey; mkdir -p "$r/.gd/refs/heads/task"; (cd "$r/.gd/refs/heads" && eval "$2"); seen=$(state)
+  run add "$r" task dev-p2 main; untouched "$1"; says "$1" "$3" "$4"
+}
+alias="refused: branch task/dev-p2 is a symbolic ref or a symlink"
+planted_ref "a branch that is a symbolic ref through a symlinked directory" \
+  'ln -s "$p" evil; echo "ref: refs/heads/evil/new" > task/dev-p2' 2 "$alias"
+planted_ref "a branch that is a symbolic ref to another missing branch" \
+  'echo "ref: refs/heads/other" > task/dev-p2' 2 "$alias"
+fx_check "which is not made" no exists "$r/.gd/refs/heads/other"
+planted_ref "a branch that is a symbolic ref to a branch" 'echo "ref: refs/heads/main" > task/dev-p2' 2 "$alias"
+planted_ref "a branch symlinked to a file" 'ln -s "$p/f" task/dev-p2' 2 "$alias"
+planted_ref "a branch symlinked to no file" 'ln -s "$p/new" task/dev-p2' 2 "$alias"
+planted_ref "a branch symlinked to a ref name through a symlinked directory" \
+  'ln -s "$p" evil; ln -s refs/heads/evil/new task/dev-p2' 2 "$alias"
+planted_ref "a branch symlinked to a directory" 'ln -s "$p" task/dev-p2' 2 "$alias"
+planted_ref "a branch symlinked to an empty directory" 'mkdir "$p/empty"; ln -s "$p/empty" task/dev-p2' 2 "$alias"
+planted_ref "a symlinked lock of the branch" 'ln -s "$p/new" task/dev-p2.lock' 1 "error: cannot make branch task/dev-p2: dev-p2.lock: File exists"
+planted_ref "a symlinked directory beside the branch" 'ln -s "$p" task/nested; ln -s "$p" ../remotes' 0 "made *"
+planted_ref "a symlinked reflog of the branch" \
+  'mkdir -p ../../logs/refs/heads/task; ln -s "$p/f" ../../logs/refs/heads/task/dev-p2; ln -sf "$p/f" ../../logs/HEAD' 0 "made *"
+planted_ref "a symlinked logs directory" 'rm -rf ../../logs; ln -s "$p" ../../logs' 0 "made *"
+planted_ref "symlinked locks of the git directory" \
+  'for f in HEAD packed-refs config index; do ln -s "$p/new" "../../$f.lock"; done; ln -s "$p/f" ../../ORIG_HEAD' 0 "made *"
+planted_ref "symlinked object directories" 'for i in 0 1 2 3 4 5 6 7 8 9 a b c d e f; do for j in 0 1 2 3 4 5 6 7 8 9 a b c d e f; do
+  [ -e "../../objects/$i$j" ] || ln -s "$p" "../../objects/$i$j"; done; done' 0 "made *"
+
+prey; run add "$r" task dev-p3 main; w=$r/.worktrees/dev-p3 e=$r/.gd/worktrees/dev-p3
+mv "$e/index" "$p/index"; ln -s "$p/index" "$e/index"; ln -s "$p/new" "$e/index.lock"; ln -s "$p" "$e/logs"
+touch "$w/a file"; sum=$(cksum "$p/index"); seen=$(state)
+run remove "$r" "$w"; untouched "symlinks in a removed worktree's entry"; says "which is removed" 0 "removed $w"
+fx_check "the index they name is kept" fx_eq "$(cksum "$p/index")" "$sum"
+prey; run add "$r" task dev-p4 main; w=$r/.worktrees/dev-p4 e=$r/.gd/worktrees/dev-p4
+git -C "$w" update-index --split-index
+shared=$(ls "$e" | grep '^sharedindex\.'); mv "$e/$shared" "$p/f"; touch -t 200101010000 "$p/f"; ln -s "$p/f" "$e/$shared"; seen=$(state)
+run remove "$r" "$w"; untouched "a symlinked shared index"; says "whose worktree is removed" 0 "removed $w"
+
+# the same by a swap at a git call, which the checks before it cannot see
+swapped() { # <git call> <directory in the git directory> <description> <message>
+  prey; mkdir -p "$r/.gd/refs/heads/task" "$r/.gd/worktrees"
+  on_git "*'$1'*" "$(swap "$r/.gd$2" "$p")"
+  spied add "$r" task dev-p5 main; untouched "$3"; says "$3" 1 "error: $4"
+}
+swapped 'worktree add' /refs/heads/task "the branch's directory swapped" "cannot make branch task/dev-p5: task is not a directory"
+swapped 'worktree add' /refs "refs swapped" "cannot make branch task/dev-p5: refs is not a directory"
+swapped 'worktree add' /worktrees "worktrees swapped" "cannot make */dev-p5: worktrees is not a directory"
+swapped update-index /worktrees/dev-p5 "the entry swapped" "*/dev-p5 is half made: */.gd/worktrees/dev-p5 was swapped; run*"
+new_owner; theirs=$r; their_state() { find "$theirs/.gd" | sort; }; seen=$(their_state)
+new_owner; on_git '*"worktree add"*' "/usr/bin/git \"\$@\"; rc=\$?; $(swap "$r/.gd" "$theirs/.gd"); exit \$rc"
+spied add "$r" task dev-p6 main; says "the git directory swapped for another repo's" 1 "error: cannot make branch task/dev-p6: $r/.gd was swapped"
+fx_check "which gets no ref and no entry" fx_eq "$(their_state)" "$seen"
+
+# git's own writes: each git call finds the repo's git directory read-only
+new_owner; mkdir "$r/.gd/worktrees"
+on_git '*' "chmod -R a-w '$r/.gd'; /usr/bin/git \"\$@\"; rc=\$?; chmod -R u+w '$r/.gd'; exit \$rc"
+spied add "$r" task dev-p7 main; says "an add whose git calls cannot write in the git directory" 0 "made $r/.worktrees/dev-p7"
+fx_check "clean" clean "$r/.worktrees/dev-p7"
+touch "$r/.worktrees/dev-p7/a file"
+spied remove "$r" "$r/.worktrees/dev-p7"; says "and such a remove" 0 "removed $r/.worktrees/dev-p7"
+rm "$scratch/on-git"
 
 echo "== where it runs"
 chmod 500 "$home"

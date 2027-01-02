@@ -1889,7 +1889,7 @@ para_has "$head_branch_from_remote_ref" "the sandbox denies the tracking write" 
 hasc "the Worktree command's add form" '`workflow-worktree add <owner> <kind> <id> <start>`'
 hasc "the Worktree command's remove form" '`workflow-worktree remove <owner> <path>`'
 hasc "the Worktree command's prune form" '`workflow-worktree prune <owner>`'
-hasc "a failed Worktree command is not rerun unsandboxed" 'rerun with the sandbox disabled. Two have a next step.'
+hasc "a failed Worktree command is not rerun unsandboxed" 'rerun with the sandbox disabled. Three have a next step.'
 hasc "the Worktree command runs as its own plain call" 'Each call is its own plain Bash call, never part of a compound one'
 para_has "$head_tmpdir" "the Worktree command takes no TMPDIR prefix" '`workflow-worktree` call: the baseline'"'"'s entries match only a call that starts with that'
 fi
