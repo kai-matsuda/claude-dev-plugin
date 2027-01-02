@@ -120,6 +120,17 @@ brings no reply, so it is not waited on. A send refused because no such agent ex
 the agent is gone, and its story or standalone task is spawned afresh. Any other send error
 does not show that, so nothing is spawned for the story or task, and it is reported
 `failed:` with the error as the reason.
+A session with no `ListAgents` tool cannot find a cut-off agent's orphaned children, so no
+stop sweep is possible, and resuming the agent could put two agents on one task. There, an
+agent whose error notification arrived in this invocation is known to be cut off, so it is
+not resumed and nothing is spawned for that agent's unit in this invocation: the unit is
+reported `failed:` with the error as the reason. A later typed invocation, in the same
+session or a new one, spawns a fresh agent for a unit whose last agent's error arrived in
+an earlier invocation, whether or not that invocation reported it `failed:`, and the old
+error in the session's context does not make it cut off again (dev-eou2). An agent with
+no notification is treated as still running there, and nothing is spawned in its place. The
+case covers only the agents a top-level orchestrator would resume; a cut-off epic reviewer
+is respawned there without the stop sweep.
 
 Every other agent is replaced, never resumed: to its orchestrator a cut-off child is a
 `failed: cut off by <error>` report, and the next pass gives the work a fresh subagent,

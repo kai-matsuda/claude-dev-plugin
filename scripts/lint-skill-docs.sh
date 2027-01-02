@@ -819,6 +819,8 @@ hasc "the epic report has an owed: line" 'owed:    <task-id> <script>:<case> <br
 hasc "the epic session cites the Owed run for where and how it runs" 'unsettled owed run of the stories before it picks the end state, where and how the'
 hasc "the report's failed: forms name a merge conflict" 'for a conflicted PR; or step 6'"'"'s epic review line'
 lacks "worktree steps" 'worktree'
+line_has '\*\*Running orchestrators\.\*\*' "the epic session's Running orchestrators paragraph cites the Cut-off agents rule for a session with no ListAgents" 'In a session with no `ListAgents`, the harness doc'"'"'s Cut-off agents rule for that case governs this paragraph'
+line_has '\*\*Cut off\.\*\*' "the epic session's Cut off step cites the Cut-off agents rule for a session with no ListAgents" 'In a session with no `ListAgents`, the harness doc'"'"'s Cut-off agents rule for that case governs here.'
 # its home database gate is the tracker doc's rule, which section 6 checks (dev-e87)
 hasc "/implement-spec cites the tracker doc's \"Has a database\" rule" "$pin_cite_has_a_database_rule"
 # no merge steps; the one allowed use is the human stop naming "the PR to merge" for the user
@@ -1839,6 +1841,19 @@ para_has "$head_cut_off_agents" "the resume line of a standalone task" '`resume:
 para_has "$head_cut_off_agents" "a resume line refused for want of the agent spawns afresh" 'A send refused because no such agent exists means'
 para_has "$head_cut_off_agents" "a gone agent's story or task is spawned afresh" 'the agent is gone, and its story or standalone task is spawned afresh'
 para_has "$head_cut_off_agents" "any other send error spawns nothing" 'does not show that, so nothing is spawned for the story or task'
+# a session with no ListAgents cannot sweep, so in the invocation a cut-off agent's error
+# arrives in, it does not resume that agent and spawns nothing for its unit (dev-9z96)
+para_has "$head_cut_off_agents" "a session with no ListAgents is covered" 'A session with no `ListAgents` tool'
+para_has "$head_cut_off_agents" "with no ListAgents no stop sweep is possible" 'stop sweep is possible, and resuming the agent could put two agents on one task'
+para_has "$head_cut_off_agents" "with no ListAgents a cut-off agent is not resumed" 'not resumed and nothing is spawned for that agent'"'"'s unit in this invocation'
+para_has "$head_cut_off_agents" "with no ListAgents the unit is reported failed with the error" 'reported `failed:` with the error as the reason'
+# a command typed again, in this session or a new one, must not read the old error as a new cut-off
+para_has "$head_cut_off_agents" "with no ListAgents a later typed invocation spawns a fresh agent for the unit whose last agent errored earlier" 'session or a new one, spawns a fresh agent for a unit whose last agent'"'"'s error arrived in'
+para_has "$head_cut_off_agents" "with no ListAgents the later invocation spawns whether or not the earlier one reported" 'an earlier invocation, whether or not that invocation reported it `failed:`'
+para_has "$head_cut_off_agents" "with no ListAgents the old error is not a new cut-off" 'the session'"'"'s context does not make it cut off again'
+para_has "$head_cut_off_agents" "with no ListAgents the case covers only the agents a top-level orchestrator resumes" 'would resume; a cut-off epic reviewer'
+para_has "$head_cut_off_agents" "with no ListAgents a cut-off epic reviewer is respawned without the sweep" 'is respawned there without the stop sweep'
+para_has "$head_cut_off_agents" "with no ListAgents an agent with no notification counts as running" 'notification is treated as still running there, and nothing is spawned in its place'
 hasc "commits rule" "$head_commits"
 para_has "$head_commits" "the clean-tree check" '`git status --porcelain --untracked-files=no` prints nothing'
 # a message with a trailer paragraph goes through a file the Write tool wrote, since the worktree
@@ -3488,6 +3503,8 @@ hasc "the plan is never stored" 'plan is computed again by every invocation and 
 hasc "the confirmed plan authorises the deliveries" "($cite_delivery_authority)"
 hasc "a backlog session with no Agent tool starts nothing" '`failed: no Agent tool`'
 hasc "the backlog settles its resumes by the Cut-off agents rule" "the harness doc's $rule_cut_off"
+hasc "the backlog cites the Cut-off agents rule for a session with no ListAgents" 'In a session with no `ListAgents`, the harness doc'"'"'s Cut-off'
+hasc "the backlog's cite covers its Cut off step too" 'that case governs this substep and **Cut off** below.'
 hasc "the owner worktree has one path per task" '`<owner>/.worktrees/backlog-<id>`'
 hasc "an existing task branch is checked out as it is" '`git -C <owner> worktree add <owner>/.worktrees/backlog-<id> feat/<id>`'
 hasc "a task branch only on origin is checked out with no tracking" '`git -C <owner> worktree add --no-track -b feat/<id> <path> origin/feat/<id>`'
